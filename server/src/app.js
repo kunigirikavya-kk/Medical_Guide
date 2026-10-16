@@ -10,6 +10,7 @@ import chatRoutes from "./routes/chatRoutes.js";
 import appointmentRoutes from "./routes/appointmentRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import doctorRoutes from "./routes/doctorRoutes.js";
+import hospitalRoutes from "./routes/hospitalRoutes.js";
 import { seedDemoDoctors } from "./controllers/doctors.js";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -29,6 +30,7 @@ app.use("/api", chatRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/doctors", doctorRoutes);
+app.use("/api/hospitals", hospitalRoutes);
 
 app.get(["/health", "/api/health"], (_req, res) => {
   res.status(200).json({
