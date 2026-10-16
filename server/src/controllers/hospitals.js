@@ -5,6 +5,7 @@ const OVERPASS_URLS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
+  "https://overpass.nchc.org.tw/api/interpreter",
 ];
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 12000;
@@ -45,7 +46,7 @@ async function geocodeCity(city) {
 }
 
 async function fetchOpenStreetMapHospitals(city, center) {
-  const query = `[out:json][timeout:10];(nwr["amenity"="hospital"](around:20000,${center.lat},${center.lon});nwr["healthcare"="hospital"](around:20000,${center.lat},${center.lon}););out center tags;`;
+  const query = `[out:json][timeout:10];(nwr["amenity"="hospital"](around:20000,${center.lat},${center.lon});nwr["healthcare"="hospital"](around:20000,${center.lat},${center.lon}););out center;`;
   let payload;
   let lastError;
 
