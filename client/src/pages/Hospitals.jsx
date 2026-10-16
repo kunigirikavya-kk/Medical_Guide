@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { searchHospitals } from "../api.js";
 
-function HospitalPhoto({ photoName, name }) {
+function HospitalPhoto({ photoName, name, attributions = [] }) {
   const [failed, setFailed] = useState(false);
   if (!photoName || failed) {
     return <div className="flex h-48 items-center justify-center bg-gradient-to-br from-emerald-50 to-sky-100 text-5xl" aria-label="Hospital photo unavailable">🏥</div>;
   }
   return (
+    <div>
     <img
       className="h-48 w-full object-cover"
       src={`/api/hospitals/photo?name=${encodeURIComponent(photoName)}`}
@@ -15,6 +16,8 @@ function HospitalPhoto({ photoName, name }) {
       loading="lazy"
       onError={() => setFailed(true)}
     />
+    {attributions.length > 0 && <p className="px-3 py-1 text-[10px] text-slate-500">{attributions.map((item) => item.displayName).filter(Boolean).join(", ")}</p>}
+    </div>
   );
 }
 
@@ -102,7 +105,7 @@ export default function Hospitals() {
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {hospitals.map((hospital) => (
               <article key={hospital.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                <HospitalPhoto photoName={hospital.photoName} name={hospital.name} />
+                <HospitalPhoto photoName={hospital.photoName} name={hospital.name} attributions={hospital.photoAttributions} />
                 <div className="space-y-3 p-5">
                   <div>
                     <h2 className="text-lg font-bold leading-snug text-slate-900">{hospital.name}</h2>
