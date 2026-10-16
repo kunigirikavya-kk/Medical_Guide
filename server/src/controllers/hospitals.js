@@ -44,19 +44,36 @@ async function geocodeCity(city) {
 }
 
 async function fetchOpenStreetMapHospitals(city, center) {
-  const query = `[out:json][timeout:20];(nwr["amenity"="hospital"](around:20000,${center.lat},${center.lon});nwr["healthcare"="hospital"](around:20000,${center.lat},${center.lon}););out center tags;`;
-  const response = await fetch(OVERPASS_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-      "User-Agent": "MediGuide/1.0 (hospital directory prototype)",
-      "Accept": "application/json",
-    },
-    body: new URLSearchParams({ data: query }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`Hospital data service returned HTTP ${response.status}`);
-  const payload = await response.json();
+  const query = `[out:json][timeout:10];(nwr["amenity"="hospital"](around:20000,${center.lat},${center.lon});nwr["healthcare"="hospital"](around:20000,${center.lat},${center.lon}););out center tags;`;
+  let payload;
+  let lastError;
+
+  // Public Overpass instances can be busy; try the alternate endpoint if needed.
+  for (const endpoint of OVERPASS_URLS) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          "User-Agent": "MediGuide/1.0 (hospital directory prototype)",
+          "Accept": "application/json",
+        },
+        body: new URLSearchParams({ data: query }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) throw new Error(`Hospital data service returned HTTP ${response.status}`);
+      payload = await response.json();
+      break;
+    } catch (error) {
+      lastError = error;
+      console.warn(`Hospital provider ${new URL(endpoint).hostname} failed:`, error.message);
+    }
+  }
+
+  if (!payload) {
+    throw new Error(`All hospital data providers failed: ${lastError?.message || "unknown error"}`);
+  }
+
   const records = [];
   for (const item of payload.elements || []) {
     const tags = item.tags || {};
