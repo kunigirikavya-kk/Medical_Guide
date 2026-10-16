@@ -1,17 +1,36 @@
-import axios from 'axios';
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
-export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
-  timeout: 10000,
-  headers: { 'Content-Type': 'application/json' },
+async function request(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: 'include',
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+    },
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(payload.message || 'Something went wrong. Please try again.');
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
+export const getApiStatus = () => request('/health');
+export const getDoctors = (params = {}) => {
+  const query = new URLSearchParams(params).toString();
+  return request(`/doctors${query ? `?${query}` : ''}`);
+};
+export const registerUser = (data) => request('/auth/register', {
+  method: 'POST',
+  body: JSON.stringify(data),
 });
-
-export async function getApiStatus() {
-  const response = await api.get('/health');
-  return response.data;
-}
-
-export async function getDoctors(params = {}) {
-  const response = await api.get('/doctors', { params });
-  return response.data;
-}
+export const loginUser = (data) => request('/auth/login', {
+  method: 'POST',
+  body: JSON.stringify(data),
+});
+export const getCurrentUser = () => request('/auth/me');
+export const logoutUser = () => request('/auth/logout', { method: 'POST' });
