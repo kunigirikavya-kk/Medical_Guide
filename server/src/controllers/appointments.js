@@ -1,4 +1,5 @@
 import Appointment from "../models/appointment.js";
+import Doctor from "../models/doctor.js";
 
 function validDate(date) {
   if (typeof date !== "string") return false;
@@ -43,12 +44,21 @@ export async function createAppointment(req, res) {
     }
     if (typeof reason !== "string" || reason.length > 500) return res.status(400).json({ message: "Appointment reason must be 500 characters or fewer." });
 
+    const selectedDoctor = await Doctor.findOne({
+      name: doctor.trim(),
+      specialty: specialty.trim(),
+      active: true,
+    }).select("name specialty");
+    if (!selectedDoctor) {
+      return res.status(400).json({ message: "Please choose a provider from the current directory." });
+    }
+
     const appointment = await Appointment.create({
       userId: req.user._id,
       patientName: req.user.fullName,
       patientEmail: req.user.email,
-      doctor: doctor.trim(),
-      specialty: specialty.trim(),
+      doctor: selectedDoctor.name,
+      specialty: selectedDoctor.specialty,
       date,
       time,
       reason: reason.trim(),
