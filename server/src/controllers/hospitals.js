@@ -27,7 +27,7 @@ export async function searchHospitals(req, res) {
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": apiKey,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName,places.types,places.photos,places.googleMapsUri",
+        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName,places.types,places.photos,places.photos.authorAttributions,places.googleMapsUri",
       },
       body: JSON.stringify({ textQuery, pageSize: 20, languageCode: "en", regionCode: "IN" }),
       signal: AbortSignal.timeout(12000),
@@ -48,6 +48,7 @@ export async function searchHospitals(req, res) {
       location: place.location || null,
       category: place.primaryTypeDisplayName?.text || "Hospital",
       photoName: place.photos?.[0]?.name || null,
+      photoAttributions: place.photos?.[0]?.authorAttributions || [],
       mapsUrl: place.googleMapsUri || null,
       source: "Google Places",
     }));
