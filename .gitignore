@@ -2,8 +2,6 @@
 .env
 .env.*
 !.env.example
-!.client/.env.example
-!.server/.env.example
 mrag.ipynb
 
 # Dependencies (install from package manifests)
