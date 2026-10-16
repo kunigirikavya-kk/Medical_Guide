@@ -20,9 +20,9 @@ async function request(path, options = {}) {
 }
 
 export const getApiStatus = () => request('/health');
-export const searchHospitals = (q = "") => {
-  const query = new URLSearchParams(q ? { q } : {}).toString();
-  return request(`/hospitals${query ? `?${query}` : ""}`);
+export const searchHospitals = ({ city, name = "" } = {}) => {
+  const query = new URLSearchParams({ city, ...(name ? { name } : {}) }).toString();
+  return request(`/hospitals/search?${query}`);
 };
 export const getDoctors = (params = {}) => {
   const query = new URLSearchParams(params).toString();
