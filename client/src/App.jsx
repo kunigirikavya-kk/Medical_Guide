@@ -8,6 +8,7 @@ import Home from "./pages/Home.jsx";
 import Profile from "./pages/Profile.jsx";
 import Prescriptions from "./pages/Prescriptions.jsx";
 import Appointments from "./pages/Appointments.jsx";
+import Hospitals from "./pages/Hospitals.jsx";
 import ChatUI from "./pages/ChatUI.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
@@ -34,6 +35,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="profile" element={protectedPage(<Profile />)} />
             <Route path="prescriptions" element={protectedPage(<Prescriptions />)} />
+            <Route path="hospitals" element={protectedPage(<Hospitals />)} />
             <Route path="appointments" element={protectedPage(<Appointments />)} />
             <Route path="chat" element={protectedPage(<ChatUI />)} />
           </Route>
