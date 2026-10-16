@@ -1,9 +1,12 @@
 import Hospital from "../models/hospital.js";
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
-const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+const OVERPASS_URLS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 25000;
+const REQUEST_TIMEOUT_MS = 12000;
 
 function normalizeCity(value) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -100,7 +103,13 @@ export async function searchHospitals(req, res) {
     const cachedResult = cached.length > 0;
 
     if (!cachedResult) {
-      const center = await geocodeCity(city);
+      let center;
+      try {
+        center = await geocodeCity(city);
+      } catch (error) {
+        console.error("Hospital city geocoding failed:", error.message);
+        throw new Error(`City lookup failed: ${error.message}`);
+      }
       if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
       const records = await fetchOpenStreetMapHospitals(city, center);
       if (records.length) {
