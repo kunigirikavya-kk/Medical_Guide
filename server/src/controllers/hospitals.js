@@ -1,93 +1,132 @@
-const PLACES_BASE = "https://places.googleapis.com/v1";
+import Hospital from "../models/hospital.js";
 
-function getApiKey() {
-  return process.env.GOOGLE_PLACES_API_KEY?.trim();
+const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
+const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 25000;
+
+function normalizeCity(value) {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function safeImageUrl(value) {
+  if (typeof value !== "string") return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+async function geocodeCity(city) {
+  const url = new URL(NOMINATIM_URL);
+  url.searchParams.set("q", `${city}, India`);
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("countrycodes", "in");
+  url.searchParams.set("limit", "1");
+  const response = await fetch(url, {
+    headers: {
+      "User-Agent": "MediGuide/1.0 (hospital directory prototype; configure a project contact before production)",
+      "Accept": "application/json",
+    },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error(`City lookup returned HTTP ${response.status}`);
+  const results = await response.json();
+  if (!results.length) return null;
+  const lat = Number(results[0].lat);
+  const lon = Number(results[0].lon);
+  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+}
+
+async function fetchOpenStreetMapHospitals(city, center) {
+  const query = `[out:json][timeout:20];(nwr["amenity"="hospital"](around:20000,${center.lat},${center.lon});nwr["healthcare"="hospital"](around:20000,${center.lat},${center.lon}););out center tags;`;
+  const response = await fetch(OVERPASS_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+      "User-Agent": "MediGuide/1.0 (hospital directory prototype)",
+      "Accept": "application/json",
+    },
+    body: new URLSearchParams({ data: query }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`Hospital data service returned HTTP ${response.status}`);
+  const payload = await response.json();
+  const records = [];
+  for (const item of payload.elements || []) {
+    const tags = item.tags || {};
+    const name = typeof tags.name === "string" ? tags.name.trim() : "";
+    const lat = item.lat ?? item.center?.lat;
+    const lon = item.lon ?? item.center?.lon;
+    if (!name || lat == null || lon == null) continue;
+    const osmId = `${item.type}/${item.id}`;
+    const address = [
+      tags["addr:housenumber"], tags["addr:street"], tags["addr:suburb"],
+      tags["addr:city"] || city, tags["addr:state"], tags["addr:postcode"],
+    ].filter(Boolean).join(", ");
+    records.push({
+      osmId,
+      name,
+      address: address || city,
+      city: tags["addr:city"] || city,
+      cityKey: normalizeCity(city),
+      state: tags["addr:state"] || "",
+      location: { type: "Point", coordinates: [Number(lon), Number(lat)] },
+      imageUrl: safeImageUrl(tags.image),
+      source: "OpenStreetMap",
+      sourceUrl: `https://www.openstreetmap.org/${item.type}/${item.id}`,
+      lastFetchedAt: new Date(),
+    });
+  }
+  return records;
 }
 
 export async function searchHospitals(req, res) {
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    return res.status(503).json({
-      message: "Hospital search is not configured yet. Add GOOGLE_PLACES_API_KEY to the project-root .env file and restart the server.",
-      code: "PLACES_NOT_CONFIGURED",
-    });
+  const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
+  const name = typeof req.query.name === "string" ? req.query.name.trim() : "";
+  if (!city) return res.status(400).json({ message: "Please enter a city in India." });
+  if (city.length > 100 || name.length > 100) {
+    return res.status(400).json({ message: "Search values must be 100 characters or fewer." });
   }
 
-  const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
-  const location = typeof req.query.location === "string" ? req.query.location.trim().slice(0, 100) : "";
-  const textQuery = query
-    ? `hospitals in ${query}, India`
-    : location
-      ? `hospitals in ${location}, India`
-      : "hospitals in India";
-
+  const cityKey = normalizeCity(city);
   try {
-    const response = await fetch(`${PLACES_BASE}/places:searchText`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": apiKey,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName,places.types,places.photos,places.photos.authorAttributions,places.googleMapsUri",
-      },
-      body: JSON.stringify({ textQuery, pageSize: 20, languageCode: "en", regionCode: "IN" }),
-      signal: AbortSignal.timeout(12000),
+    const freshSince = new Date(Date.now() - CACHE_TTL_MS);
+    const cached = await Hospital.find({ cityKey, lastFetchedAt: { $gte: freshSince } })
+      .sort({ name: 1 }).limit(200).lean();
+    let hospitals = cached;
+    const cachedResult = cached.length > 0;
+
+    if (!cachedResult) {
+      const center = await geocodeCity(city);
+      if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
+      const records = await fetchOpenStreetMapHospitals(city, center);
+      if (records.length) {
+        await Hospital.bulkWrite(records.map((record) => ({
+          updateOne: { filter: { osmId: record.osmId }, update: { $set: record }, upsert: true },
+        })), { ordered: false });
+        hospitals = await Hospital.find({ cityKey }).sort({ name: 1 }).limit(200).lean();
+      } else {
+        hospitals = [];
+      }
+    }
+
+    if (name) {
+      const term = name.toLocaleLowerCase();
+      hospitals = hospitals.filter((hospital) => hospital.name.toLocaleLowerCase().includes(term));
+    }
+    return res.status(200).json({
+      city,
+      count: hospitals.length,
+      results: hospitals.map((hospital) => ({ ...hospital, id: hospital.osmId, source: "OpenStreetMap" })),
+      source: "OpenStreetMap",
+      cached: cachedResult,
+      notice: "OpenStreetMap listings may be incomplete or outdated. A listing does not confirm current services or appointment availability.",
     });
-
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error("Google Places search failed:", response.status, payload.error?.status || "");
-      return res.status(response.status === 429 ? 429 : 502).json({
-        message: "Hospital search is temporarily unavailable. Check Places API setup, key restrictions, billing, and quota.",
-      });
-    }
-
-    const hospitals = (payload.places || []).map((place) => ({
-      id: place.id,
-      name: place.displayName?.text || "Hospital",
-      address: place.formattedAddress || "Address not provided",
-      location: place.location || null,
-      category: place.primaryTypeDisplayName?.text || "Hospital",
-      photoName: place.photos?.[0]?.name || null,
-      photoAttributions: place.photos?.[0]?.authorAttributions || [],
-      mapsUrl: place.googleMapsUri || null,
-      source: "Google Places",
-    }));
-    return res.status(200).json({ hospitals, query: textQuery, source: "Google Places" });
   } catch (error) {
-    console.error("Hospital search request failed:", error.message);
-    return res.status(502).json({ message: "Could not reach the hospital directory. Please try again." });
-  }
-}
-
-export async function getHospitalPhoto(req, res) {
-  const apiKey = getApiKey();
-  const photoName = typeof req.query.name === "string" ? req.query.name : "";
-  if (!apiKey) return res.status(503).json({ message: "Hospital photo service is not configured." });
-  if (!/^places\/[^/]+\/photos\/[^?]+$/.test(photoName) || photoName.length > 1000) {
-    return res.status(400).json({ message: "Invalid photo reference." });
-  }
-
-  try {
-    const url = new URL(`${PLACES_BASE}/${photoName}/media`);
-    url.searchParams.set("maxWidthPx", "800");
-    const response = await fetch(url, {
-      headers: { "X-Goog-Api-Key": apiKey },
-      redirect: "follow",
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok) {
-      return res.status(502).json({ message: "Hospital photo is temporarily unavailable." });
-    }
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.startsWith("image/")) {
-      return res.status(502).json({ message: "Photo provider returned an unsupported response." });
-    }
-    res.set("Content-Type", contentType);
-    res.set("Cache-Control", "public, max-age=3600");
-    const bytes = Buffer.from(await response.arrayBuffer());
-    return res.status(200).send(bytes);
-  } catch (error) {
-    console.error("Hospital photo request failed:", error.message);
-    return res.status(502).json({ message: "Could not load this hospital photo." });
+    console.error("Hospital search failed:", error.message);
+    return res.status(502).json({ message: "Hospital search is temporarily unavailable. Please try again later." });
   }
 }
