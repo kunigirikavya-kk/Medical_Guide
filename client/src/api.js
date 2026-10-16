@@ -29,3 +29,14 @@ export const loginUser = (data) => request('/auth/login', { method: 'POST', body
 export const getCurrentUser = () => request('/auth/me');
 export const logoutUser = () => request('/auth/logout', { method: 'POST' });
 export const updateUserProfile = (data) => request('/auth/profile', { method: 'PATCH', body: JSON.stringify(data) });
+
+// Appointment endpoints use the authenticated HttpOnly session cookie.
+// The server derives userId from the session; never send a userId from the client.
+export const getAppointments = () => request('/appointments');
+export const createAppointment = (data) => request('/appointments', {
+  method: 'POST',
+  body: JSON.stringify(data),
+});
+export const cancelAppointment = (id) => request(`/appointments/${encodeURIComponent(id)}/cancel`, {
+  method: 'PATCH',
+});
