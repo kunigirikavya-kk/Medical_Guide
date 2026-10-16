@@ -38,7 +38,6 @@ const FEATURES = [
 
 export default function Home() {
   const { user, loading } = useAuth()
-  const workspaceHref = user ? '/profile' : '/login'
 
   return (
     <div className="min-h-screen bg-slate-50">
