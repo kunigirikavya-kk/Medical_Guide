@@ -24,13 +24,8 @@ export const getDoctors = (params = {}) => {
   const query = new URLSearchParams(params).toString();
   return request(`/doctors${query ? `?${query}` : ''}`);
 };
-export const registerUser = (data) => request('/auth/register', {
-  method: 'POST',
-  body: JSON.stringify(data),
-});
-export const loginUser = (data) => request('/auth/login', {
-  method: 'POST',
-  body: JSON.stringify(data),
-});
+export const registerUser = (data) => request('/auth/register', { method: 'POST', body: JSON.stringify(data) });
+export const loginUser = (data) => request('/auth/login', { method: 'POST', body: JSON.stringify(data) });
 export const getCurrentUser = () => request('/auth/me');
 export const logoutUser = () => request('/auth/logout', { method: 'POST' });
+export const updateUserProfile = (data) => request('/auth/profile', { method: 'PATCH', body: JSON.stringify(data) });
