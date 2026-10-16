@@ -8,6 +8,7 @@ import {
 const NAV_ITEMS = [
   { to: '/profile', label: 'Profile', Icon: UserIcon },
   { to: '/prescriptions', label: 'Prescriptions', Icon: PillIcon },
+  { to: '/hospitals', label: 'Find hospitals', Icon: CalendarIcon },
   { to: '/appointments', label: 'Appointments', Icon: CalendarIcon },
   { to: '/chat', label: 'Chat assistant', Icon: ChatIcon },
 ]
