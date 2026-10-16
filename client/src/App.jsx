@@ -25,16 +25,20 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
+          {/* Public landing and authentication pages use a clean, standalone layout. */}
+          <Route index element={<Home />} />
+          <Route path="login" element={publicAuthPage(<Login />)} />
+          <Route path="register" element={publicAuthPage(<Register />)} />
+
+          {/* The application shell is reserved for authenticated workspace pages. */}
           <Route element={<Layout />}>
-            <Route index element={<Home />} />
             <Route path="profile" element={protectedPage(<Profile />)} />
             <Route path="prescriptions" element={protectedPage(<Prescriptions />)} />
             <Route path="appointments" element={protectedPage(<Appointments />)} />
             <Route path="chat" element={protectedPage(<ChatUI />)} />
-            <Route path="login" element={publicAuthPage(<Login />)} />
-            <Route path="register" element={publicAuthPage(<Register />)} />
-            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
