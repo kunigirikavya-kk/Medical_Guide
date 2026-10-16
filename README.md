@@ -28,7 +28,7 @@ MediGuide is an India-focused educational healthcare assistance platform. Its pl
 ## Local development
 
 1. Copy `.env.example` to `.env` in the repository root.
-2. Set `MONGODB_URI` and `GROQ_API` in `.env`. Never commit this file.
+2. Set `MONGODB_URI`, `GROQ_API` (optional for chat), `JWT_SECRET` (a unique random secret of at least 32 characters), and `CLIENT_ORIGIN` in `.env`. Never commit this file.
 3. Install and start the backend in one terminal:
 
    ```bash
@@ -49,22 +49,26 @@ MediGuide is an India-focused educational healthcare assistance platform. Its pl
 
 The Vite development server proxies `/api` requests to `http://localhost:5000`. The API health endpoints are `/health` and `/api/health`.
 
-## Existing API routes
+## API routes
 
 - `GET /health` and `GET /api/health` — service/database status
-- `GET /api/appointments` — list appointments (currently needs authenticated ownership enforcement)
+- `POST /api/auth/register` — create a patient account and sign in
+- `POST /api/auth/login` — sign in with email and password
+- `GET /api/auth/me` — return the current authenticated user
+- `POST /api/auth/logout` — clear the session cookie
+- `GET /api/appointments` — list appointments (still needs authenticated ownership enforcement)
 - `POST /api/appointments` — create an appointment
 - `PATCH /api/appointments/:id/cancel` — cancel an appointment (currently needs authenticated ownership enforcement)
 - `POST /api/chat` — general health-information chat
 
-These routes are a work in progress. Do not use them with real patient information until authentication, authorization, validation, and privacy safeguards are complete.
+Authentication uses a signed, HTTP-only cookie; passwords are hashed with bcrypt. Registration currently creates patient accounts only, and sign-in/registration endpoints are rate-limited. The appointments and profile pages are not yet fully protected or backed by authenticated user data. Do not use real patient information.
 
 ## Development roadmap
 
 Follow the project plan in phases:
 
 1. Stabilize repository, local setup, database connection, and existing APIs.
-2. Implement registration, login, logout, protected routes, and persistent profiles.
+2. Complete authentication integration: protected routes, logout UI, and authenticated persistent profiles.
 3. Add an India-focused hospital/doctor directory with source-attributed demo data and filters.
 4. Connect appointment booking and scheduling to MongoDB, with ownership checks and double-booking protection.
 5. Research an appropriately licensed medicine data source and build medicine search/details.
