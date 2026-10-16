@@ -4,15 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { cancelAppointment as cancelAppointmentApi, createAppointment, getAppointments } from "../api.js";
+import { cancelAppointment as cancelAppointmentApi, createAppointment, getAppointments, getDoctors } from "../api.js";
 import "./Appointments.css";
-
-const doctors = [
-  { name: "Dr. Rahul Mehta", specialty: "Cardiologist" },
-  { name: "Dr. Anjali Sharma", specialty: "Dermatologist" },
-  { name: "Dr. Vivek Kapoor", specialty: "Orthopedic Surgeon" },
-  { name: "Dr. Neha Patel", specialty: "Endocrinologist" }
-];
 
 function getToday() {
   const date = new Date();
@@ -47,6 +40,9 @@ function getAppointmentId(appointment) {
 
 export default function Appointments() {
   const [appointments, setAppointments] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [doctorsLoading, setDoctorsLoading] = useState(true);
+  const [doctorSearch, setDoctorSearch] = useState("");
   const [activeTab, setActiveTab] = useState("Upcoming");
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
@@ -54,7 +50,7 @@ export default function Appointments() {
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState(null);
   const [form, setForm] = useState({
-    doctor: doctors[0].name,
+    doctor: "",
     date: "",
     time: "",
     reason: ""
@@ -80,6 +76,21 @@ export default function Appointments() {
   useEffect(() => {
     loadAppointments();
   }, [loadAppointments]);
+
+  useEffect(() => {
+    let active = true;
+    getDoctors()
+      .then((result) => {
+        if (active) setDoctors(Array.isArray(result) ? result : []);
+      })
+      .catch((error) => {
+        if (active) setMessage(error.message || "Unable to load the demo provider directory.");
+      })
+      .finally(() => {
+        if (active) setDoctorsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const visibleAppointments = appointments.filter((appointment) => {
     const isPastDate = appointment.date < today;
@@ -138,7 +149,7 @@ export default function Appointments() {
       setAppointments((current) => [...current, created]);
       setActiveTab("Upcoming");
       setShowForm(false);
-      setForm({ doctor: doctors[0].name, date: "", time: "", reason: "" });
+      setForm({ doctor: "", date: "", time: "", reason: "" });
       setMessage("Appointment saved successfully.");
     } catch (error) {
       setMessage(error.status === 401
@@ -195,16 +206,27 @@ export default function Appointments() {
         <section className="booking-form-card">
           <h2>Book New Appointment</h2>
           <form onSubmit={handleBook}>
+            <label htmlFor="doctor-search">Search providers by name, specialty, or location</label>
+            <input
+              id="doctor-search"
+              type="search"
+              value={doctorSearch}
+              onChange={(event) => setDoctorSearch(event.target.value)}
+              placeholder="e.g. cardiologist or Pune"
+            />
+
             <label htmlFor="doctor">Select Doctor</label>
             <select
               id="doctor"
               value={form.doctor}
               onChange={(event) => setForm({ ...form, doctor: event.target.value })}
               required
+              disabled={doctorsLoading || doctors.length === 0}
             >
-              {doctors.map((doctor) => (
+              <option value="">Select a demo provider</option>
+              {doctors.filter((doctor) => `${doctor.name} ${doctor.specialty} ${doctor.location || ""}`.toLowerCase().includes(doctorSearch.trim().toLowerCase())).map((doctor) => (
                 <option key={doctor.name} value={doctor.name}>
-                  {doctor.name} — {doctor.specialty}
+                  {doctor.name} — {doctor.specialty} ({doctor.location})
                 </option>
               ))}
             </select>
@@ -238,7 +260,7 @@ export default function Appointments() {
               placeholder="Brief reason for the appointment"
             />
 
-            <button type="submit" className="book-appointment-btn" disabled={submitting}>
+            <button type="submit" className="book-appointment-btn" disabled={submitting || doctorsLoading || doctors.length === 0}>
               {submitting ? "Saving..." : "Confirm Booking"}
             </button>
           </form>
@@ -324,7 +346,7 @@ export default function Appointments() {
       </section>
 
       <p className="appointments-disclaimer">
-        Demo provider list only. Doctor availability and time slots are not verified.
+        Demo provider directory only. These are sample records, not verified real-world clinicians. Doctor availability and time slots are not verified.
       </p>
     </div>
   );
