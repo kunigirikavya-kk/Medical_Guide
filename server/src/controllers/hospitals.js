@@ -4,6 +4,7 @@ const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 const OVERPASS_URLS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
 ];
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 12000;
@@ -61,7 +62,10 @@ async function fetchOpenStreetMapHospitals(city, center) {
         body: new URLSearchParams({ data: query }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-      if (!response.ok) throw new Error(`Hospital data service returned HTTP ${response.status}`);
+      if (!response.ok) {
+        const detail = (await response.text()).slice(0, 180).replace(/\\s+/g, " ");
+        throw new Error(`Hospital data service returned HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
+      }
       payload = await response.json();
       break;
     } catch (error) {
