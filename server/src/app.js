@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 import chatRoutes from "./routes/chatRoutes.js";
 import appointmentRoutes from "./routes/appointmentRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import doctorRoutes from "./routes/doctorRoutes.js";
+import { seedDemoDoctors } from "./controllers/doctors.js";
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 
@@ -26,6 +28,7 @@ app.use(cookieParser());
 app.use("/api", chatRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/appointments", appointmentRoutes);
+app.use("/api/doctors", doctorRoutes);
 
 app.get(["/health", "/api/health"], (_req, res) => {
   res.status(200).json({
@@ -45,6 +48,7 @@ async function startServer() {
     if (/\s/.test(mongoUri)) throw new Error("MONGODB_URI contains whitespace. Check your .env file.");
 
     await mongoose.connect(mongoUri);
+    await seedDemoDoctors();
     console.log("MongoDB connected successfully");
     app.listen(port, () => console.log(`MediGuide API listening on http://localhost:${port}`));
   } catch (error) {
