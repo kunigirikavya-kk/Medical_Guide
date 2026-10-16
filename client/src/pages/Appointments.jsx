@@ -1,17 +1,11 @@
 /**
- * Appointments page - PLACEHOLDER.
- *
- * Teammate handoff: this file is yours. Replace the div below with your feature.
- * It already renders inside <Layout />, so the sidebar, header and footer are
- * handled for you - just build the page content.
- *
- * Route: /appointments  (registered in src/App.jsx)
+ * Authenticated appointments page.
+ * Appointments are stored in MongoDB and scoped to the signed-in user by the API.
  */
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { cancelAppointment as cancelAppointmentApi, createAppointment, getAppointments } from "../api.js";
 import "./Appointments.css";
-
-const STORAGE_KEY = "mediguide_appointments";
 
 const doctors = [
   { name: "Dr. Rahul Mehta", specialty: "Cardiologist" },
@@ -20,156 +14,99 @@ const doctors = [
   { name: "Dr. Neha Patel", specialty: "Endocrinologist" }
 ];
 
-const demoAppointments = [
-  {
-    id: "demo-1",
-    doctor: "Dr. Rahul Mehta",
-    specialty: "Cardiologist",
-    date: "2026-10-20",
-    time: "10:30",
-    status: "Upcoming"
-  },
-  {
-    id: "demo-2",
-    doctor: "Dr. Anjali Sharma",
-    specialty: "Dermatologist",
-    date: "2026-10-23",
-    time: "14:00",
-    status: "Upcoming"
-  },
-  {
-    id: "demo-3",
-    doctor: "Dr. Vivek Kapoor",
-    specialty: "Orthopedic Surgeon",
-    date: "2026-10-25",
-    time: "11:00",
-    status: "Upcoming"
-  },
-  {
-    id: "demo-4",
-    doctor: "Dr. Neha Patel",
-    specialty: "Endocrinologist",
-    date: "2026-10-28",
-    time: "16:30",
-    status: "Upcoming"
-  },
-  {
-    id: "demo-5",
-    doctor: "Dr. Anjali Sharma",
-    specialty: "Dermatologist",
-    date: "2026-09-15",
-    time: "14:00",
-    status: "Completed"
-  }
-];
-
-function loadAppointments() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if (saved !== null) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (error) {
-    console.error("Unable to load appointments", error);
-  }
-
-  return demoAppointments;
-}
-
 function getToday() {
   const date = new Date();
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
-
   return `${year}-${month}-${day}`;
 }
 
 function formatDate(date) {
-  return new Date(date + "T00:00:00").toLocaleDateString(
-    "en-US",
-    {
-      month: "short",
-      day: "numeric",
-      year: "numeric"
-    }
-  );
+  return new Date(date + "T00:00:00").toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
 }
 
 function formatTime(time) {
   const [hours, minutes] = time.split(":");
   const date = new Date();
   date.setHours(Number(hours), Number(minutes), 0, 0);
-
-  return date.toLocaleTimeString("en-US", {
+  return date.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: true
   });
 }
 
+function getAppointmentId(appointment) {
+  return appointment._id || appointment.id;
+}
+
 export default function Appointments() {
-  const [appointments, setAppointments] = useState(loadAppointments);
+  const [appointments, setAppointments] = useState([]);
   const [activeTab, setActiveTab] = useState("Upcoming");
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
-
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [cancellingId, setCancellingId] = useState(null);
   const [form, setForm] = useState({
     doctor: doctors[0].name,
     date: "",
-    time: ""
+    time: "",
+    reason: ""
   });
 
   const today = getToday();
 
-  const visibleAppointments = appointments.filter((appointment) => {
-    if (activeTab === "Upcoming") {
-      return (
-        appointment.status === "Upcoming" &&
-        appointment.date >= today
-      );
+  const loadAppointments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await getAppointments();
+      setAppointments(Array.isArray(result) ? result : []);
+      setMessage("");
+    } catch (error) {
+      setMessage(error.status === 401
+        ? "Your session has expired. Please log in again."
+        : error.message || "Unable to load appointments. Please try again.");
+    } finally {
+      setLoading(false);
     }
+  }, []);
 
-    return (
-      appointment.status === "Completed" ||
+  useEffect(() => {
+    loadAppointments();
+  }, [loadAppointments]);
+
+  const visibleAppointments = appointments.filter((appointment) => {
+    const isPastDate = appointment.date < today;
+    if (activeTab === "Upcoming") {
+      return appointment.status === "Upcoming" && !isPastDate;
+    }
+    return appointment.status === "Completed" ||
       appointment.status === "Cancelled" ||
-      appointment.date < today
-    );
+      isPastDate;
   }).sort((a, b) => {
     const first = `${a.date} ${a.time}`;
     const second = `${b.date} ${b.time}`;
-
     return activeTab === "Upcoming"
       ? first.localeCompare(second)
       : second.localeCompare(first);
   });
 
-  function updateAppointments(updated) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      setAppointments(updated);
-      return true;
-    } catch (error) {
-      console.error("Unable to save appointments", error);
-      setMessage("Unable to save. Check your browser storage.");
-      return false;
-    }
-  }
-
-  function handleBook(event) {
+  async function handleBook(event) {
     event.preventDefault();
+    setMessage("");
 
     if (form.date < today) {
       setMessage("Please select today or a future date.");
       return;
     }
 
-    const selectedDoctor = doctors.find(
-      (doctor) => doctor.name === form.doctor
-    );
-
+    const selectedDoctor = doctors.find((doctor) => doctor.name === form.doctor);
     if (!selectedDoctor) {
       setMessage("Please select a doctor.");
       return;
@@ -177,7 +114,7 @@ export default function Appointments() {
 
     const conflict = appointments.some((appointment) =>
       appointment.status === "Upcoming" &&
-      appointment.doctor === form.doctor &&
+      appointment.doctor === selectedDoctor.name &&
       appointment.date === form.date &&
       appointment.time === form.time
     );
@@ -187,38 +124,51 @@ export default function Appointments() {
       return;
     }
 
-    const newAppointment = {
-      id: `${Date.now()}`,
-      doctor: selectedDoctor.name,
-      specialty: selectedDoctor.specialty,
-      date: form.date,
-      time: form.time,
-      status: "Upcoming"
-    };
-
-    if (updateAppointments([...appointments, newAppointment])) {
+    setSubmitting(true);
+    try {
+      const result = await createAppointment({
+        doctor: selectedDoctor.name,
+        specialty: selectedDoctor.specialty,
+        date: form.date,
+        time: form.time,
+        reason: form.reason.trim()
+      });
+      const created = result.appointment;
+      if (!created) throw new Error("The server did not return the new appointment.");
+      setAppointments((current) => [...current, created]);
       setActiveTab("Upcoming");
       setShowForm(false);
-      setForm({
-        doctor: doctors[0].name,
-        date: "",
-        time: ""
-      });
-      setMessage("Appointment booked successfully!");
+      setForm({ doctor: doctors[0].name, date: "", time: "", reason: "" });
+      setMessage("Appointment saved successfully.");
+    } catch (error) {
+      setMessage(error.status === 401
+        ? "Your session has expired. Please log in again."
+        : error.message || "Unable to book appointment. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
-  function cancelAppointment(id) {
-    if (!window.confirm("Cancel this appointment?")) return;
+  async function handleCancel(appointment) {
+    const id = getAppointmentId(appointment);
+    if (!id || !window.confirm("Cancel this appointment?")) return;
 
-    const updated = appointments.map((appointment) =>
-      appointment.id === id
-        ? { ...appointment, status: "Cancelled" }
-        : appointment
-    );
-
-    if (updateAppointments(updated)) {
+    setMessage("");
+    setCancellingId(id);
+    try {
+      const result = await cancelAppointmentApi(id);
+      setAppointments((current) => current.map((item) =>
+        getAppointmentId(item) === id
+          ? (result.appointment || { ...item, status: "Cancelled" })
+          : item
+      ));
       setMessage("Appointment cancelled successfully.");
+    } catch (error) {
+      setMessage(error.status === 401
+        ? "Your session has expired. Please log in again."
+        : error.message || "Unable to cancel appointment. Please try again.");
+    } finally {
+      setCancellingId(null);
     }
   }
 
@@ -226,37 +176,30 @@ export default function Appointments() {
     <div className="appointments-page">
       <header className="appointments-header">
         <h1>Appointments</h1>
-
         <button
           className="book-appointment-btn"
           onClick={() => {
-            setShowForm(!showForm);
+            setShowForm((visible) => !visible);
             setMessage("");
           }}
+          type="button"
         >
           <span>▦</span>
           {showForm ? "Close Form" : "Book New Appointment"}
         </button>
       </header>
 
-      {message && (
-        <p className="appointment-message" role="status">
-          {message}
-        </p>
-      )}
+      {message && <p className="appointment-message" role="status">{message}</p>}
 
       {showForm && (
         <section className="booking-form-card">
           <h2>Book New Appointment</h2>
-
           <form onSubmit={handleBook}>
             <label htmlFor="doctor">Select Doctor</label>
             <select
               id="doctor"
               value={form.doctor}
-              onChange={(event) =>
-                setForm({ ...form, doctor: event.target.value })
-              }
+              onChange={(event) => setForm({ ...form, doctor: event.target.value })}
               required
             >
               {doctors.map((doctor) => (
@@ -272,9 +215,7 @@ export default function Appointments() {
               type="date"
               min={today}
               value={form.date}
-              onChange={(event) =>
-                setForm({ ...form, date: event.target.value })
-              }
+              onChange={(event) => setForm({ ...form, date: event.target.value })}
               required
             />
 
@@ -283,14 +224,22 @@ export default function Appointments() {
               id="time"
               type="time"
               value={form.time}
-              onChange={(event) =>
-                setForm({ ...form, time: event.target.value })
-              }
+              onChange={(event) => setForm({ ...form, time: event.target.value })}
               required
             />
 
-            <button type="submit" className="book-appointment-btn">
-              Confirm Booking
+            <label htmlFor="reason">Reason for visit (optional)</label>
+            <input
+              id="reason"
+              type="text"
+              maxLength={500}
+              value={form.reason}
+              onChange={(event) => setForm({ ...form, reason: event.target.value })}
+              placeholder="Brief reason for the appointment"
+            />
+
+            <button type="submit" className="book-appointment-btn" disabled={submitting}>
+              {submitting ? "Saving..." : "Confirm Booking"}
             </button>
           </form>
         </section>
@@ -300,64 +249,62 @@ export default function Appointments() {
         <button
           className={activeTab === "Upcoming" ? "active" : ""}
           onClick={() => setActiveTab("Upcoming")}
+          type="button"
         >
           Upcoming
         </button>
-
         <button
           className={activeTab === "Past" ? "active" : ""}
           onClick={() => setActiveTab("Past")}
+          type="button"
         >
           Past
         </button>
       </div>
 
-      <section className="appointment-list">
-        {visibleAppointments.length > 0 ? (
+      <section className="appointment-list" aria-live="polite">
+        {loading ? (
+          <div className="appointments-empty"><p>Loading your appointments…</p></div>
+        ) : visibleAppointments.length > 0 ? (
           visibleAppointments.map((appointment) => {
-            const initials = appointment.doctor
-              .replace("Dr. ", "")
+            const id = getAppointmentId(appointment);
+            const doctorName = appointment.doctor || "Doctor";
+            const initials = doctorName
+              .replace(/^Dr\.\s*/i, "")
               .split(" ")
               .map((word) => word[0])
               .join("")
               .slice(0, 2)
               .toUpperCase();
-
-            const canCancel =
-              appointment.status === "Upcoming" &&
-              appointment.date >= today;
+            const canCancel = appointment.status === "Upcoming" && appointment.date >= today;
 
             return (
-              <article className="appointment-row" key={appointment.id}>
-                <div className="doctor-avatar">
-                  {initials}
-                </div>
-
+              <article className="appointment-row" key={id}>
+                <div className="doctor-avatar">{initials}</div>
                 <div className="doctor-details">
-                  <h3>{appointment.doctor}</h3>
+                  <h3>{doctorName}</h3>
                   <p>{appointment.specialty}</p>
-
                   <div className="appointment-datetime">
                     <span>▦ {formatDate(appointment.date)}</span>
                     <span className="datetime-divider">|</span>
                     <span>◷ {formatTime(appointment.time)}</span>
                   </div>
+                  {appointment.reason && <p>Reason: {appointment.reason}</p>}
                 </div>
 
                 <div className="appointment-row-actions">
-                  <span
-                    className={`appointment-status ${appointment.status.toLowerCase()}`}
-                  >
+                  <span className={`appointment-status ${(appointment.status || "Upcoming").toLowerCase()}`}>
                     <span className="status-dot">●</span>
-                    {appointment.status}
+                    {appointment.status || "Upcoming"}
                   </span>
-
                   {canCancel && (
                     <button
                       className="cancel-appointment-btn"
-                      onClick={() => cancelAppointment(appointment.id)}
+                      onClick={() => handleCancel(appointment)}
+                      disabled={cancellingId === id}
+                      type="button"
                     >
-                      Cancel
+                      {cancellingId === id ? "Cancelling…" : "Cancel"}
                     </button>
                   )}
                 </div>
@@ -377,9 +324,8 @@ export default function Appointments() {
       </section>
 
       <p className="appointments-disclaimer">
-        Educational demo only. Doctor availability is not verified.
+        Demo provider list only. Doctor availability and time slots are not verified.
       </p>
     </div>
   );
 }
-
