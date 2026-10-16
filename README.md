@@ -55,13 +55,14 @@ The Vite development server proxies `/api` requests to `http://localhost:5000`. 
 - `POST /api/auth/register` — create a patient account and sign in
 - `POST /api/auth/login` — sign in with email and password
 - `GET /api/auth/me` — return the current authenticated user
+- `PATCH /api/auth/profile` — update basic account/contact details
 - `POST /api/auth/logout` — clear the session cookie
-- `GET /api/appointments` — list appointments (still needs authenticated ownership enforcement)
-- `POST /api/appointments` — create an appointment
-- `PATCH /api/appointments/:id/cancel` — cancel an appointment (currently needs authenticated ownership enforcement)
+- `GET /api/appointments` — list the signed-in user's appointments
+- `POST /api/appointments` — create an appointment for the signed-in user
+- `PATCH /api/appointments/:id/cancel` — cancel an appointment owned by the signed-in user
 - `POST /api/chat` — general health-information chat
 
-Authentication uses a signed, HTTP-only cookie; passwords are hashed with bcrypt. Registration currently creates patient accounts only, and sign-in/registration endpoints are rate-limited. The appointments and profile pages are not yet fully protected or backed by authenticated user data. Do not use real patient information.
+Authentication uses a signed, HTTP-only cookie; passwords are hashed with bcrypt. Registration creates patient accounts only, and sign-in/registration endpoints are rate-limited. Workspace routes and appointment API endpoints require authentication; appointment reads and cancellations are scoped to the signed-in user. The profile stores only basic account/contact details, not medical records. The appointment UI still uses local demo data and must be connected to the API in a later phase. Do not use real patient information.
 
 ## Development roadmap
 
@@ -83,6 +84,6 @@ Do not claim nationwide provider coverage or real-time medicine availability wit
 - Keep `.env` out of version control.
 - Never put database credentials or AI API keys in frontend code.
 - Use synthetic data only.
-- Add authentication and authorization before exposing patient-specific data.
+- Keep authentication and server-side ownership checks enabled for patient-specific endpoints.
 - Validate and size-limit uploads before processing.
 - Attribute data sources and respect their licenses and terms.

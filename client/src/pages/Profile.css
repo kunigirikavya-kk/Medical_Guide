@@ -292,3 +292,12 @@
     grid-column: auto;
   }
 }
+
+.profile-error {
+  margin-bottom: 20px;
+  padding: 13px 16px;
+  color: #9f1239;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 8px;
+}

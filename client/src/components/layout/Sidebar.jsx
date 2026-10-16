@@ -17,7 +17,11 @@ export default function Sidebar({ open = false, onClose }) {
   const navigate = useNavigate()
 
   async function handleLogout() {
-    await logout()
+    try {
+      await logout()
+    } catch {
+      // Clear local auth state and return to sign-in even if the network is unavailable.
+    }
     navigate('/login', { replace: true })
   }
 
