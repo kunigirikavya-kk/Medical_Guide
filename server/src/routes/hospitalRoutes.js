@@ -1,9 +1,8 @@
 import express from "express";
-import { getHospitalPhoto, searchHospitals } from "../controllers/hospitals.js";
+import { searchHospitals } from "../controllers/hospitals.js";
 
 const router = express.Router();
 
-router.get("/", searchHospitals);
-router.get("/photo", getHospitalPhoto);
+router.get("/search", searchHospitals);
 
 export default router;
