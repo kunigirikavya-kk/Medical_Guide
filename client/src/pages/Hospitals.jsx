@@ -22,7 +22,7 @@ export default function Hospitals() {
   const [source, setSource] = useState("OpenStreetMap");
   const [cached, setCached] = useState(false);
 
-  async function runSearch(cityValue = cityInput.trim(), nameValue = nameInput.trim()) {
+  async function runSearch(cityValue = cityInput.trim(), nameValue = nameInput.trim(), refresh = false) {
     if (!cityValue) {
       setError("Please enter a city in India, for example Pune or Hyderabad.");
       return;
@@ -32,7 +32,7 @@ export default function Hospitals() {
     setNotice("");
     setSearched(true);
     try {
-      const result = await searchHospitals({ city: cityValue, name: nameValue });
+      const result = await searchHospitals({ city: cityValue, name: nameValue, refresh });
       setHospitals(Array.isArray(result.results) ? result.results : []);
       setCity(result.city || cityValue);
       setResultCount(result.count || 0);
@@ -88,7 +88,7 @@ export default function Hospitals() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-slate-600"><span className="font-semibold text-slate-900">{resultCount}</span> results near {city}</p>
-            <span className="text-xs text-slate-500">Source: {source}{cached ? " · Cached records" : " · Live query"}</span>
+            <div className="flex items-center gap-3"><span className="text-xs text-slate-500">Source: {source}{cached ? " · Cached records" : " · Live query"}</span><button type="button" disabled={loading} onClick={() => runSearch(city, nameInput.trim(), true)} className="text-sm font-semibold text-emerald-700 underline disabled:opacity-50">Refresh OSM data</button></div>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {hospitals.map((hospital) => (
@@ -106,7 +106,7 @@ export default function Hospitals() {
             ))}
           </div>
           {notice && <p className="text-xs leading-5 text-slate-500">{notice}</p>}
-          <p className="text-xs leading-5 text-slate-500">Map and listing data © OpenStreetMap contributors. Photos appear only when a usable image or Wikimedia Commons tag is available in the map data; otherwise a placeholder is shown.</p>
+          <p className="text-xs leading-5 text-slate-500">Map and listing data © OpenStreetMap contributors. Photos appear only when a usable image or Wikimedia Commons tag is available in the map data; otherwise a placeholder is shown. Use “Refresh OSM data” to fetch updated tags for this city.</p>
         </>
       )}
       <div className="rounded-xl bg-slate-100 p-4 text-sm text-slate-600">This directory does not provide verified doctor rosters or live appointment slots yet. Those need a separate hospital/provider integration.</div>
