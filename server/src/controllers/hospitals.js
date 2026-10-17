@@ -99,7 +99,7 @@ async function fetchOpenStreetMapHospitals(city, center) {
       cityKey: normalizeCity(city),
       state: tags["addr:state"] || "",
       location: { type: "Point", coordinates: [Number(lon), Number(lat)] },
-      imageUrl: safeImageUrl(tags.image),
+      imageUrl: safeImageUrl(tags.image || tags["contact:image"] || tags["website:image"]),
       source: "OpenStreetMap",
       sourceUrl: `https://www.openstreetmap.org/${item.type}/${item.id}`,
       lastFetchedAt: new Date(),
@@ -122,25 +122,30 @@ export async function searchHospitals(req, res) {
     const cached = await Hospital.find({ cityKey, lastFetchedAt: { $gte: freshSince } })
       .sort({ name: 1 }).limit(200).lean();
     let hospitals = cached;
-    const cachedResult = cached.length > 0;
+    let usedCache = cached.length > 0;
+    let staleCacheFallback = false;
 
-    if (!cachedResult) {
-      let center;
+    if (!usedCache) {
       try {
-        center = await geocodeCity(city);
-      } catch (error) {
-        console.error("Hospital city geocoding failed:", error.message);
-        throw new Error(`City lookup failed: ${error.message}`);
-      }
-      if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
-      const records = await fetchOpenStreetMapHospitals(city, center);
-      if (records.length) {
-        await Hospital.bulkWrite(records.map((record) => ({
-          updateOne: { filter: { osmId: record.osmId }, update: { $set: record }, upsert: true },
-        })), { ordered: false });
-        hospitals = await Hospital.find({ cityKey }).sort({ name: 1 }).limit(200).lean();
-      } else {
-        hospitals = [];
+        const center = await geocodeCity(city);
+        if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
+        const records = await fetchOpenStreetMapHospitals(city, center);
+        if (records.length) {
+          await Hospital.bulkWrite(records.map((record) => ({
+            updateOne: { filter: { osmId: record.osmId }, update: { $set: record }, upsert: true },
+          })), { ordered: false });
+          hospitals = await Hospital.find({ cityKey }).sort({ name: 1 }).limit(200).lean();
+        } else {
+          hospitals = [];
+        }
+      } catch (providerError) {
+        // Keep the directory useful during provider outages, while clearly labelling old records.
+        const stale = await Hospital.find({ cityKey }).sort({ name: 1 }).limit(200).lean();
+        if (!stale.length) throw providerError;
+        hospitals = stale;
+        usedCache = true;
+        staleCacheFallback = true;
+        console.warn(`Using ${stale.length} cached hospital records for ${city}; live refresh failed.`);
       }
     }
 
@@ -153,8 +158,11 @@ export async function searchHospitals(req, res) {
       count: hospitals.length,
       results: hospitals.map((hospital) => ({ ...hospital, id: hospital.osmId, source: "OpenStreetMap" })),
       source: "OpenStreetMap",
-      cached: cachedResult,
-      notice: "OpenStreetMap listings may be incomplete or outdated. A listing does not confirm current services or appointment availability.",
+      cached: usedCache,
+      staleCacheFallback,
+      notice: staleCacheFallback
+        ? "Live map data could not be refreshed. These cached OpenStreetMap listings may be outdated; verify details with the hospital. A listing does not confirm current services or appointment availability."
+        : "OpenStreetMap listings may be incomplete or outdated. A listing does not confirm current services or appointment availability.",
     });
   } catch (error) {
     console.error("Hospital search failed:", error.message);
