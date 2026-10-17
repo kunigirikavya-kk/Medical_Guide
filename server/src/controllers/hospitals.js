@@ -141,7 +141,7 @@ async function geocodeCity(city) {
 }
 
 async function fetchOpenStreetMapHospitals(city, center) {
-  const query = `[out:json][timeout:10];(nwr["amenity"="hospital"](around:30000,${center.lat},${center.lon});nwr["healthcare"="hospital"](around:30000,${center.lat},${center.lon}););out center;`;
+  const query = `[out:json][timeout:20];(nwr["amenity"="hospital"](around:${SEARCH_RADIUS_METERS},${center.lat},${center.lon});nwr["healthcare"="hospital"](around:${SEARCH_RADIUS_METERS},${center.lat},${center.lon}););out center;`;
   let payload;
   let lastError;
 
