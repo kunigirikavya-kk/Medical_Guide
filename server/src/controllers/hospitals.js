@@ -175,7 +175,16 @@ export async function searchHospitals(req, res) {
       const term = name.toLocaleLowerCase();
       hospitals = hospitals.filter((hospital) => hospital.name.toLocaleLowerCase().includes(term));
     }
-    return res.status(200).json({
+    
+    // Fill missing photos for the first visible cards from Wikimedia Commons, without API keys.
+    // Only use a result when its file title strongly matches the hospital name.
+    const imageCandidates = hospitals.filter((hospital) => !hospital.imageUrl).slice(0, 12);
+    await Promise.all(imageCandidates.map(async (hospital) => {
+      const imageUrl = await findCommonsHospitalImage(hospital.name, hospital.city || city);
+      if (imageUrl) hospital.imageUrl = imageUrl;
+    }));
+
+return res.status(200).json({
       city,
       count: hospitals.length,
       results: hospitals.map((hospital) => ({ ...hospital, id: hospital.osmId, source: "OpenStreetMap" })),
