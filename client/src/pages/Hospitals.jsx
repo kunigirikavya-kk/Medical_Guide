@@ -19,6 +19,7 @@ export default function Hospitals() {
   const [notice, setNotice] = useState("");
   const [searched, setSearched] = useState(false);
   const [resultCount, setResultCount] = useState(0);
+  const [source, setSource] = useState("OpenStreetMap");
 
   async function runSearch(cityValue = cityInput.trim(), nameValue = nameInput.trim()) {
     if (!cityValue) {
@@ -34,6 +35,7 @@ export default function Hospitals() {
       setHospitals(Array.isArray(result.results) ? result.results : []);
       setCity(result.city || cityValue);
       setResultCount(result.count || 0);
+      setSource(result.source || "OpenStreetMap");
       setNotice(result.notice || "");
     } catch (err) {
       setHospitals([]);
@@ -55,7 +57,7 @@ export default function Hospitals() {
         <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Open hospital directory</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Find hospitals across India</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Search by Indian city and optionally filter by hospital name. Results come from OpenStreetMap community data and are cached in MediGuide's MongoDB database.
+          Search by Indian city and optionally filter by hospital name. Google Places provides richer listings and photos when configured; OpenStreetMap is the no-key fallback. Results can be incomplete.
         </p>
       </header>
 
@@ -84,7 +86,7 @@ export default function Hospitals() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-slate-600"><span className="font-semibold text-slate-900">{resultCount}</span> results near {city}</p>
-            <span className="text-xs text-slate-500">Source: OpenStreetMap{hospitals[0]?.lastFetchedAt ? ` · Cached records` : ""}</span>
+            <span className="text-xs text-slate-500">Source: {source}{hospitals[0]?.lastFetchedAt ? ` · Cached records` : ""}</span>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {hospitals.map((hospital) => (
@@ -95,14 +97,14 @@ export default function Hospitals() {
                   <p className="text-sm leading-6 text-slate-600">{hospital.address || "Address not available in map data"}</p>
                   <div className="flex flex-wrap gap-3 pt-1">
                     {hospital.location?.coordinates?.length === 2 && <a href={`https://www.openstreetmap.org/?mlat=${hospital.location.coordinates[1]}&mlon=${hospital.location.coordinates[0]}#map=16/${hospital.location.coordinates[1]}/${hospital.location.coordinates[0]}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-emerald-700 hover:underline">View on map ↗</a>}
-                    {hospital.sourceUrl && <a href={hospital.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-slate-600 hover:underline">OSM record ↗</a>}
+                    {hospital.sourceUrl && <a href={hospital.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-slate-600 hover:underline">{source === "Google Places" ? "Google Maps ↗" : "OSM record ↗"}</a>}
                   </div>
                 </div>
               </article>
             ))}
           </div>
           {notice && <p className="text-xs leading-5 text-slate-500">{notice}</p>}
-          <p className="text-xs leading-5 text-slate-500">Map data © OpenStreetMap contributors. Hospital images appear only when the community record includes a usable image; a placeholder is shown otherwise.</p>
+          <p className="text-xs leading-5 text-slate-500">Map data and photos are supplied by the selected provider. A placeholder is shown when no usable hospital photo is available.</p>
         </>
       )}
       <div className="rounded-xl bg-slate-100 p-4 text-sm text-slate-600">This directory does not provide verified doctor rosters or live appointment slots yet. Those need a separate hospital/provider integration.</div>
