@@ -119,6 +119,69 @@ function safeImageUrl(value, commonsValue) {
   return "";
 }
 
+async function searchGoogleHospitals(city, center) {
+  const apiKey = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  if (!apiKey) return null;
+  const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": apiKey,
+      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.photos,places.googleMapsUri",
+    },
+    body: JSON.stringify({
+      textQuery: `hospitals in ${city}, India`,
+      languageCode: "en",
+      regionCode: "IN",
+      pageSize: 20,
+      locationBias: { circle: { center: { latitude: center.lat, longitude: center.lon }, radius: SEARCH_RADIUS_METERS } },
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 250);
+    throw new Error(`Google Places returned HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
+  }
+  const data = await response.json();
+  return (data.places || []).filter((place) => place.id && place.displayName?.text).map((place) => {
+    const photo = place.photos?.[0];
+    return {
+      id: `google:${place.id}`, osmId: `google:${place.id}`,
+      name: place.displayName.text, address: place.formattedAddress || city,
+      city, cityKey: normalizeCity(city), state: "",
+      location: { type: "Point", coordinates: [place.location.longitude, place.location.latitude] },
+      imageUrl: photo?.name ? `/api/hospitals/photo?name=${encodeURIComponent(photo.name)}` : "",
+      photoAttributions: (photo?.authorAttributions || []).map((item) => ({ name: item.displayName || "Photo contributor", uri: item.uri || "" })),
+      source: "Google Places",
+      sourceUrl: place.googleMapsUri || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.displayName.text + " " + city)}`,
+    };
+  });
+}
+
+export async function getGoogleHospitalPhoto(req, res) {
+  const apiKey = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  const photoName = typeof req.query.name === "string" ? req.query.name : "";
+  if (!apiKey) return res.status(503).json({ message: "Google Places photo integration is not configured." });
+  if (!/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_./:-]+$/.test(photoName)) {
+    return res.status(400).json({ message: "Invalid photo reference." });
+  }
+  try {
+    const url = new URL(`https://places.googleapis.com/v1/${photoName}/media`);
+    url.searchParams.set("maxWidthPx", "900");
+    url.searchParams.set("key", apiKey);
+    const response = await fetch(url, { signal: AbortSignal.timeout(12000), redirect: "follow" });
+    if (!response.ok) return res.status(502).json({ message: "Google photo service is temporarily unavailable." });
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.startsWith("image/")) return res.status(502).json({ message: "Google did not return an image." });
+    res.set("Content-Type", contentType);
+    res.set("Cache-Control", "no-store");
+    return res.status(200).send(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    console.error("Google hospital photo request failed:", error.message);
+    return res.status(502).json({ message: "Google photo service is temporarily unavailable." });
+  }
+}
+
 async function geocodeCity(city) {
   const url = new URL(NOMINATIM_URL);
   url.searchParams.set("q", `${city}, India`);
@@ -213,6 +276,17 @@ export async function searchHospitals(req, res) {
 
   const cityKey = normalizeCity(city);
   try {
+    // Prefer live Google Places listings when configured. Google data is not persisted to the OSM cache.
+    const center = await geocodeCity(city);
+    if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
+    if (process.env.GOOGLE_PLACES_API_KEY?.trim()) {
+      let results = await searchGoogleHospitals(city, center) || [];
+      if (name) results = results.filter((hospital) => hospital.name.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
+      return res.status(200).json({
+        city, count: results.length, results, source: "Google Places", cached: false, staleCacheFallback: false,
+        notice: "Hospital listings and photos are provided by Google Places. Photo contributor attributions are shown where supplied. Confirm details with the hospital before visiting.",
+      });
+    }
     const freshSince = new Date(Date.now() - CACHE_TTL_MS);
     const forceRefresh = req.query.refresh === "1";
     const cached = forceRefresh ? [] : await Hospital.find({ cityKey, lastFetchedAt: { $gte: freshSince } })
