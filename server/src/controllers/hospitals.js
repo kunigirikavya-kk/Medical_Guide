@@ -32,7 +32,7 @@ function safeImageUrl(value, commonsValue) {
 
       // A Commons file-page URL is HTML, not an image. Convert it to the file redirect.
       if (url.hostname === "commons.wikimedia.org") {
-        const title = url.pathname.match(/^\\/wiki\\/(?:File|Image):(.+)$/i)?.[1];
+        const title = url.pathname.match(/^\/wiki\/(?:File|Image):(.+)$/i)?.[1];
         if (title) {
           return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(decodeURIComponent(title))}?width=900`;
         }
