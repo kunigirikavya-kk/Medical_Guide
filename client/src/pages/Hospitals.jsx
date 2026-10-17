@@ -51,7 +51,7 @@ export default function Hospitals() {
       setHospitals(Array.isArray(result.results) ? result.results : []);
       setCity(result.city || cityValue);
       setResultCount(result.count || 0);
-      setSource("OpenStreetMap");
+      setSource(result.source || "OpenStreetMap");
       setCached(Boolean(result.cached));
       setNotice(result.notice || "");
     } catch (err) {
@@ -74,7 +74,7 @@ export default function Hospitals() {
         <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Open hospital directory</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Find hospitals across India</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Search hospitals by Indian city and optionally filter by name. Photos use hospital-specific OpenStreetMap, Wikipedia, or Wikimedia Commons matches when available.
+          Search hospitals by Indian city and optionally filter by name. Photos use Google Places when configured, or hospital-specific OpenStreetMap/Wikipedia/Commons matches when available.
         </p>
       </header>
 
@@ -114,7 +114,8 @@ export default function Hospitals() {
                   <p className="text-sm leading-6 text-slate-600">{hospital.address || "Address not available in map data"}</p>
                   <div className="flex flex-wrap gap-3 pt-1">
                     {hospital.location?.coordinates?.length === 2 && <a href={`https://www.openstreetmap.org/?mlat=${hospital.location.coordinates[1]}&mlon=${hospital.location.coordinates[0]}#map=16/${hospital.location.coordinates[1]}/${hospital.location.coordinates[0]}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-emerald-700 hover:underline">View on map ↗</a>}
-                    {hospital.sourceUrl && <a href={hospital.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-slate-600 hover:underline">OSM record ↗</a>}
+                    {hospital.sourceUrl && <a href={hospital.sourceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-slate-600 hover:underline">{hospital.source === "Google Places" ? "Google Maps ↗" : "OSM record ↗"}</a>}
+                    {hospital.photoAttributions?.map((attribution) => attribution.uri ? <a key={attribution.uri} href={attribution.uri} target="_blank" rel="noreferrer" className="text-xs text-slate-500 hover:underline">Photo: {attribution.name}</a> : <span key={attribution.name} className="text-xs text-slate-500">Photo: {attribution.name}</span>)}
                   </div>
                 </div>
               </article>
