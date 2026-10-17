@@ -1,34 +1,27 @@
 import { useState } from "react";
 import { searchHospitals } from "../api.js";
 
-const REPRESENTATIVE_HOSPITAL_IMAGE = "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?auto=format&fit=crop&w=900&q=80";
-
 function HospitalImage({ hospital }) {
   const [failed, setFailed] = useState(false);
-  const [fallbackFailed, setFallbackFailed] = useState(false);
 
   if (hospital.imageUrl && !failed) {
-    return <img className="h-44 w-full object-cover" src={hospital.imageUrl} alt={`${hospital.name}`} loading="lazy" onError={() => setFailed(true)} />;
-  }
-
-  if (!fallbackFailed) {
     return (
-      <div className="relative">
-        <img
-          className="h-44 w-full object-cover"
-          src={REPRESENTATIVE_HOSPITAL_IMAGE}
-          alt="Representative hospital photo, not verified as this specific hospital"
-          loading="lazy"
-          onError={() => setFallbackFailed(true)}
-        />
-        <span className="absolute bottom-2 left-2 rounded-md bg-slate-950/75 px-2 py-1 text-xs font-medium text-white">
-          Representative photo
-        </span>
-      </div>
+      <img
+        className="h-44 w-full object-cover"
+        src={hospital.imageUrl}
+        alt={`Photo of ${hospital.name}`}
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
     );
   }
 
-  return <div className="flex h-44 items-center justify-center bg-gradient-to-br from-emerald-50 to-sky-100 text-5xl" aria-label="No hospital image available">🏥</div>;
+  return (
+    <div className="flex h-44 flex-col items-center justify-center gap-2 bg-gradient-to-br from-emerald-50 to-sky-100 text-emerald-800" role="img" aria-label={`No verified photo available for ${hospital.name}`}>
+      <span className="text-5xl" aria-hidden="true">🏥</span>
+      <span className="rounded-md bg-white/80 px-2 py-1 text-xs font-medium">Hospital photo unavailable</span>
+    </div>
+  );
 }
 
 export default function Hospitals() {
@@ -81,7 +74,7 @@ export default function Hospitals() {
         <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Open hospital directory</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Find hospitals across India</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Search hospitals by Indian city and optionally filter by name. Photos use OpenStreetMap image tags first, with matching Wikimedia Commons images as a no-key fallback.
+          Search hospitals by Indian city and optionally filter by name. Photos use hospital-specific OpenStreetMap, Wikipedia, or Wikimedia Commons matches when available.
         </p>
       </header>
 
@@ -128,7 +121,7 @@ export default function Hospitals() {
             ))}
           </div>
           {notice && <p className="text-xs leading-5 text-slate-500">{notice}</p>}
-          <p className="text-xs leading-5 text-slate-500">Map and listing data © OpenStreetMap contributors. Photos are sourced from OpenStreetMap tags or matching Wikimedia Commons files. Photo availability varies by hospital; a placeholder remains when no reliable match is found. Use “Refresh OSM data” to refresh listings.</p>
+          <p className="text-xs leading-5 text-slate-500">Map and listing data © OpenStreetMap contributors. Photos are shown only when a hospital-specific source match is available. Some hospitals have no publicly indexed photo, so their cards show a photo-unavailable placeholder. Use “Refresh OSM data” to refresh listings.</p>
         </>
       )}
       <div className="rounded-xl bg-slate-100 p-4 text-sm text-slate-600">This directory does not provide verified doctor rosters or live appointment slots yet. Those need a separate hospital/provider integration.</div>
