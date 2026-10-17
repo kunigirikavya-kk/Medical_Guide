@@ -20,37 +20,35 @@ async function findCommonsHospitalImage(hospitalName, city) {
     url.searchParams.set("action", "query");
     url.searchParams.set("format", "json");
     url.searchParams.set("generator", "search");
-    url.searchParams.set("gsrsearch", `"${hospitalName}" ${city} hospital`);
+    // Avoid an exact quoted phrase: Commons file titles often use shortened hospital names.
+    url.searchParams.set("gsrsearch", `${hospitalName} ${city}`);
     url.searchParams.set("gsrnamespace", "6");
-    url.searchParams.set("gsrlimit", "8");
+    url.searchParams.set("gsrlimit", "20");
     url.searchParams.set("prop", "imageinfo");
     url.searchParams.set("iiprop", "url|mime");
     url.searchParams.set("iiurlwidth", "900");
     const response = await fetch(url, {
-      headers: {
-        "User-Agent": "MediGuide/1.0 (hospital directory prototype)",
-        "Accept": "application/json",
-      },
-      signal: AbortSignal.timeout(5000),
+      headers: { "User-Agent": "MediGuide/1.0 (hospital directory prototype)", "Accept": "application/json" },
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) return "";
     const data = await response.json();
     const pages = Object.values(data.query?.pages || {});
-    const words = hospitalName.toLocaleLowerCase().split(/[^a-z0-9]+/).filter((word) =>
-      word.length > 2 && !["hospital", "hospitals", "medical", "centre", "center", "clinic", "the"].includes(word)
-    );
+    const words = hospitalName.toLocaleLowerCase().split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 2 && !["hospital", "hospitals", "medical", "centre", "center", "clinic", "the", "institute"].includes(word));
+    if (!words.length) return "";
     const candidates = pages.map((page) => {
       const title = page.title.replace(/^File:/i, "").toLocaleLowerCase();
-      const score = words.length ? words.filter((word) => title.includes(word)).length / words.length : 0;
-      return { page, score };
-    }).filter(({ page, score }) =>
-      score >= 0.75 &&
+      const matchedWords = words.filter((word) => title.includes(word)).length;
+      return { page, matchedWords, score: matchedWords / words.length };
+    }).filter(({ page, matchedWords }) =>
+      matchedWords >= 1 &&
       page.imageinfo?.[0]?.thumburl &&
       /^image\//i.test(page.imageinfo[0].mime || "")
-    ).sort((a, b) => b.score - a.score);
+    ).sort((a, b) => b.score - a.score || b.matchedWords - a.matchedWords);
     return candidates[0]?.page.imageinfo[0].thumburl || "";
-  } catch {
-    // Image lookup is optional; don't fail the hospital search if Commons is unavailable.
+  } catch (error) {
+    console.warn(`Wikimedia image lookup failed for "${hospitalName}": ${error.message}`);
     return "";
   }
 }
