@@ -14,6 +14,47 @@ function normalizeCity(value) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+async function findCommonsHospitalImage(hospitalName, city) {
+  try {
+    const url = new URL("https://commons.wikimedia.org/w/api.php");
+    url.searchParams.set("action", "query");
+    url.searchParams.set("format", "json");
+    url.searchParams.set("generator", "search");
+    url.searchParams.set("gsrsearch", `"${hospitalName}" ${city} hospital`);
+    url.searchParams.set("gsrnamespace", "6");
+    url.searchParams.set("gsrlimit", "8");
+    url.searchParams.set("prop", "imageinfo");
+    url.searchParams.set("iiprop", "url|mime");
+    url.searchParams.set("iiurlwidth", "900");
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": "MediGuide/1.0 (hospital directory prototype)",
+        "Accept": "application/json",
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return "";
+    const data = await response.json();
+    const pages = Object.values(data.query?.pages || {});
+    const words = hospitalName.toLocaleLowerCase().split(/[^a-z0-9]+/).filter((word) =>
+      word.length > 2 && !["hospital", "hospitals", "medical", "centre", "center", "clinic", "the"].includes(word)
+    );
+    const candidates = pages.map((page) => {
+      const title = page.title.replace(/^File:/i, "").toLocaleLowerCase();
+      const score = words.length ? words.filter((word) => title.includes(word)).length / words.length : 0;
+      return { page, score };
+    }).filter(({ page, score }) =>
+      score >= 0.75 &&
+      page.imageinfo?.[0]?.thumburl &&
+      /^image\//i.test(page.imageinfo[0].mime || "")
+    ).sort((a, b) => b.score - a.score);
+    return candidates[0]?.page.imageinfo[0].thumburl || "";
+  } catch {
+    // Image lookup is optional; don't fail the hospital search if Commons is unavailable.
+    return "";
+  }
+}
+
 function safeImageUrl(value, commonsValue) {
   const candidates = [value, commonsValue];
   for (const candidate of candidates) {
