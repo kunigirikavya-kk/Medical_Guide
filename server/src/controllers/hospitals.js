@@ -15,19 +15,31 @@ function normalizeCity(value) {
 }
 
 function safeImageUrl(value, commonsValue) {
-  if (typeof value === "string" && value.trim()) {
-    try {
-      const url = new URL(value.trim());
-      if (url.protocol === "https:") return url.toString();
-    } catch {
-      // Try a tagged Wikimedia Commons file below.
-    }
-  }
+  const candidates = [value, commonsValue];
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" || !candidate.trim()) continue;
+    const raw = candidate.trim();
 
-  if (typeof commonsValue === "string" && commonsValue.trim()) {
-    const fileName = commonsValue.trim().replace(/^File:/i, "");
-    if (fileName && !/[<>\u0000-\u001f]/.test(fileName)) {
-      return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}?width=900`;
+    // OSM image tags sometimes contain a Commons filename instead of a direct image URL.
+    const fileMatch = raw.match(/^(?:File:)?(.+\\.(?:jpe?g|png|gif|webp|svg|tiff?))$/i);
+    if (fileMatch && !/[<>\\u0000-\\u001f]/.test(fileMatch[1])) {
+      return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileMatch[1])}?width=900`;
+    }
+
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:") continue;
+
+      // A Commons file-page URL is HTML, not an image. Convert it to the file redirect.
+      if (url.hostname === "commons.wikimedia.org") {
+        const title = url.pathname.match(/^\\/wiki\\/(?:File|Image):(.+)$/i)?.[1];
+        if (title) {
+          return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(decodeURIComponent(title))}?width=900`;
+        }
+      }
+      return url.toString();
+    } catch {
+      // Ignore malformed image tags and try the next candidate.
     }
   }
   return "";
@@ -128,7 +140,8 @@ export async function searchHospitals(req, res) {
   const cityKey = normalizeCity(city);
   try {
     const freshSince = new Date(Date.now() - CACHE_TTL_MS);
-    const cached = await Hospital.find({ cityKey, lastFetchedAt: { $gte: freshSince } })
+    const forceRefresh = req.query.refresh === "1";
+    const cached = forceRefresh ? [] : await Hospital.find({ cityKey, lastFetchedAt: { $gte: freshSince } })
       .sort({ name: 1 }).limit(200).lean();
     let hospitals = cached;
     let usedCache = cached.length > 0;
