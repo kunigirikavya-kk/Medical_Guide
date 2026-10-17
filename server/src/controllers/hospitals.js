@@ -8,7 +8,8 @@ const OVERPASS_URLS = [
   "https://overpass.nchc.org.tw/api/interpreter",
 ];
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 12000;
+const REQUEST_TIMEOUT_MS = 18000;
+const SEARCH_RADIUS_METERS = 50000;
 
 function normalizeCity(value) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -266,10 +267,10 @@ return res.status(200).json({
       staleCacheFallback,
       notice: staleCacheFallback
         ? "Live map data could not be refreshed. These cached OpenStreetMap listings may be outdated; verify details with the hospital. A listing does not confirm current services or appointment availability."
-        : "OpenStreetMap listings may be incomplete or outdated. A listing does not confirm current services or appointment availability.",
+        : "OpenStreetMap listings may be incomplete or outdated and cover a search radius of about 50 km. A listing does not confirm current services or appointment availability.",
     });
   } catch (error) {
     console.error("Hospital search failed:", error.message);
-    return res.status(502).json({ message: "Hospital search is temporarily unavailable. Please try again later." });
+    return res.status(502).json({ message: `Live hospital data providers are temporarily unavailable. No sample or dummy hospitals were substituted. Please try again shortly. (${error.message})` });
   }
 }
