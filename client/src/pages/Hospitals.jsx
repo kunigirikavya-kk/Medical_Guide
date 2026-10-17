@@ -59,7 +59,7 @@ export default function Hospitals() {
         <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Open hospital directory</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Find hospitals across India</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Search mapped hospitals by Indian city and optionally filter by name. Listings and photos come from OpenStreetMap tags; coverage and photo availability vary by place.
+          Search hospitals by Indian city and optionally filter by name. Photos use OpenStreetMap image tags first, with matching Wikimedia Commons images as a no-key fallback.
         </p>
       </header>
 
@@ -106,7 +106,7 @@ export default function Hospitals() {
             ))}
           </div>
           {notice && <p className="text-xs leading-5 text-slate-500">{notice}</p>}
-          <p className="text-xs leading-5 text-slate-500">Map and listing data © OpenStreetMap contributors. Photos appear only when a usable image or Wikimedia Commons tag is available in the map data; otherwise a placeholder is shown. Use “Refresh OSM data” to fetch updated tags for this city.</p>
+          <p className="text-xs leading-5 text-slate-500">Map and listing data © OpenStreetMap contributors. Photos are sourced from OpenStreetMap tags or matching Wikimedia Commons files. Photo availability varies by hospital; a placeholder remains when no reliable match is found. Use “Refresh OSM data” to refresh listings.</p>
         </>
       )}
       <div className="rounded-xl bg-slate-100 p-4 text-sm text-slate-600">This directory does not provide verified doctor rosters or live appointment slots yet. Those need a separate hospital/provider integration.</div>
