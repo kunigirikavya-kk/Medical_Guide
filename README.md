@@ -24,12 +24,12 @@ MediGuide is an India-focused educational healthcare assistance platform. Its pl
 - npm
 - MongoDB local instance or a MongoDB Atlas connection string
 - A Groq API key to use the chatbot
-- Optional: a Google Maps Platform API key with Places API (New) enabled for richer hospital listings and place photos. Google may require billing; set usage quotas and restrict the key.
+- Internet access for best-effort OpenStreetMap hospital discovery. Public map-data services can be rate-limited or unavailable; photo coverage depends on what contributors have tagged.
 
 ## Local development
 
 1. Copy `.env.example` to `.env` in the repository root.
-2. Set `MONGODB_URI`, `GROQ_API` (optional for chat), `JWT_SECRET` (a unique random secret of at least 32 characters), and `CLIENT_ORIGIN` in `.env`. For real Google Places hospital results and photos, also set `GOOGLE_MAPS_API_KEY` in the root `.env`. Enable Places API (New), restrict the key, and set quotas in Google Cloud Console. If the key is not configured, MediGuide uses OpenStreetMap as a best-effort fallback; its public services can be unavailable and its image coverage is limited. Never commit `.env` or a real API key.
+2. Set `MONGODB_URI`, `GROQ_API` (optional for chat), `JWT_SECRET` (a unique random secret of at least 32 characters), and `CLIENT_ORIGIN` in `.env`. Hospital discovery uses OpenStreetMap via Nominatim for city lookup and Overpass for nearby hospital features. Public services may be rate-limited or temporarily unavailable; results can be incomplete, and real photos appear only when OSM has image tags or a Wikimedia Commons file tag. Never commit `.env` or secrets.
 3. Install and start the backend in one terminal:
 
    ```bash
@@ -61,8 +61,7 @@ The Vite development server proxies `/api` requests to `http://localhost:5000`. 
 - `GET /api/appointments` — list the signed-in user's appointments
 - `POST /api/appointments` — create an appointment for the signed-in user
 - `PATCH /api/appointments/:id/cancel` — cancel an appointment owned by the signed-in user
-- `GET /api/hospitals/search?city=Hyderabad` — hospital search (Google Places when configured; OpenStreetMap fallback)
-- `GET /api/hospitals/photo?name=...` — Google Places photo redirect (requires the server-side key)
+- `GET /api/hospitals/search?city=Hyderabad` — OpenStreetMap hospital search
 - `POST /api/chat` — general health-information chat
 
 Authentication uses a signed, HTTP-only cookie; passwords are hashed with bcrypt. Registration creates patient accounts only, and sign-in/registration endpoints are rate-limited. Workspace routes and appointment API endpoints require authentication; appointment reads and cancellations are scoped to the signed-in user. The profile stores only basic account/contact details, not medical records. The appointment UI still uses local demo data and must be connected to the API in a later phase. Do not use real patient information.
