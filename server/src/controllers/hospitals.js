@@ -14,6 +14,40 @@ function normalizeCity(value) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+async function findWikipediaHospitalImage(hospitalName, city) {
+  try {
+    const url = new URL("https://en.wikipedia.org/w/api.php");
+    url.searchParams.set("action", "query");
+    url.searchParams.set("format", "json");
+    url.searchParams.set("generator", "search");
+    url.searchParams.set("gsrsearch", `"${hospitalName}" ${city} India hospital`);
+    url.searchParams.set("gsrnamespace", "0");
+    url.searchParams.set("gsrlimit", "8");
+    url.searchParams.set("prop", "pageimages");
+    url.searchParams.set("piprop", "thumbnail");
+    url.searchParams.set("pithumbsize", "900");
+    const response = await fetch(url, {
+      headers: { "User-Agent": "MediGuide/1.0 (hospital directory prototype)", "Accept": "application/json" },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return "";
+    const data = await response.json();
+    const words = hospitalName.toLocaleLowerCase().split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 2 && !["hospital", "hospitals", "medical", "centre", "center", "clinic", "the", "institute"].includes(word));
+    if (!words.length) return "";
+    const candidates = Object.values(data.query?.pages || {}).map((page) => {
+      const title = (page.title || "").toLocaleLowerCase();
+      const matchedWords = words.filter((word) => title.includes(word)).length;
+      return { page, matchedWords, score: matchedWords / words.length };
+    }).filter(({ page, matchedWords }) => matchedWords >= Math.min(2, words.length) && page.thumbnail?.source)
+      .sort((a, b) => b.score - a.score || b.matchedWords - a.matchedWords);
+    return candidates[0]?.page.thumbnail.source || "";
+  } catch (error) {
+    console.warn(`Wikipedia image lookup failed for "${hospitalName}": ${error.message}`);
+    return "";
+  }
+}
+
 async function findCommonsHospitalImage(hospitalName, city) {
   try {
     const url = new URL("https://commons.wikimedia.org/w/api.php");
@@ -219,7 +253,7 @@ export async function searchHospitals(req, res) {
     // Only use a result when its file title strongly matches the hospital name.
     const imageCandidates = hospitals.filter((hospital) => !hospital.imageUrl).slice(0, 12);
     await Promise.all(imageCandidates.map(async (hospital) => {
-      const imageUrl = await findCommonsHospitalImage(hospital.name, hospital.city || city);
+      const imageUrl = await findWikipediaHospitalImage(hospital.name, hospital.city || city) || await findCommonsHospitalImage(hospital.name, hospital.city || city);
       if (imageUrl) hospital.imageUrl = imageUrl;
     }));
 
