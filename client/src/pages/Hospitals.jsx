@@ -1,12 +1,34 @@
 import { useState } from "react";
 import { searchHospitals } from "../api.js";
 
+const REPRESENTATIVE_HOSPITAL_IMAGE = "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?auto=format&fit=crop&w=900&q=80";
+
 function HospitalImage({ hospital }) {
   const [failed, setFailed] = useState(false);
-  if (!hospital.imageUrl || failed) {
-    return <div className="flex h-44 items-center justify-center bg-gradient-to-br from-emerald-50 to-sky-100 text-5xl" aria-label="No hospital image available">🏥</div>;
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+
+  if (hospital.imageUrl && !failed) {
+    return <img className="h-44 w-full object-cover" src={hospital.imageUrl} alt={`${hospital.name}`} loading="lazy" onError={() => setFailed(true)} />;
   }
-  return <img className="h-44 w-full object-cover" src={hospital.imageUrl} alt={`${hospital.name}`} loading="lazy" onError={() => setFailed(true)} />;
+
+  if (!fallbackFailed) {
+    return (
+      <div className="relative">
+        <img
+          className="h-44 w-full object-cover"
+          src={REPRESENTATIVE_HOSPITAL_IMAGE}
+          alt="Representative hospital photo, not verified as this specific hospital"
+          loading="lazy"
+          onError={() => setFallbackFailed(true)}
+        />
+        <span className="absolute bottom-2 left-2 rounded-md bg-slate-950/75 px-2 py-1 text-xs font-medium text-white">
+          Representative photo
+        </span>
+      </div>
+    );
+  }
+
+  return <div className="flex h-44 items-center justify-center bg-gradient-to-br from-emerald-50 to-sky-100 text-5xl" aria-label="No hospital image available">🏥</div>;
 }
 
 export default function Hospitals() {
