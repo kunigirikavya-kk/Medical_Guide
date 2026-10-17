@@ -277,9 +277,9 @@ export async function searchHospitals(req, res) {
   const cityKey = normalizeCity(city);
   try {
     // Prefer live Google Places listings when configured. Google data is not persisted to the OSM cache.
-    const center = await geocodeCity(city);
-    if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
     if (process.env.GOOGLE_PLACES_API_KEY?.trim()) {
+      const center = await geocodeCity(city);
+      if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
       let results = await searchGoogleHospitals(city, center) || [];
       if (name) results = results.filter((hospital) => hospital.name.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
       return res.status(200).json({
