@@ -152,34 +152,59 @@ async function findOfficialWebsiteImage(websiteUrl) {
 async function findGooglePhotoForHospital(hospital, city) {
   const apiKey = process.env.GOOGLE_PLACES_API_KEY?.trim();
   if (!apiKey) return "";
+  const ignoredWords = new Set([
+    "hospital", "hospitals", "medical", "centre", "center", "clinic", "best",
+    "multispeciality", "speciality", "institute", "hyderabad", "secunderabad",
+    "hitech", "tech", "city", "banjara", "hills", "malakpet", "nampally",
+    "jubilee", "hyderguda", "drdo", "block", "the", "and", "of",
+  ]);
+  const targetWords = hospital.name.toLowerCase().split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2 && !ignoredWords.has(word));
+  if (!targetWords.length) return "";
+
+  // Try the full branch name first, then a compact name query. Google sometimes
+  // ranks a chain-level listing above the branch for long SEO-style place names.
+  const compactName = targetWords.join(" ");
+  const queries = [...new Set([
+    `${hospital.name} ${city} India`,
+    `${compactName} hospital ${city} India`,
+  ])];
+
   try {
-    const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": apiKey,
-        "X-Goog-FieldMask": "places.id,places.displayName,places.photos,places.googleMapsUri",
-      },
-      body: JSON.stringify({
-        textQuery: `${hospital.name} ${city} India`,
-        languageCode: "en",
-        regionCode: "IN",
-        pageSize: 5,
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) return "";
-    const data = await response.json();
-    const targetWords = hospital.name.toLowerCase().split(/[^a-z0-9]+/)
-      .filter((word) => word.length > 2 && !["hospital", "hospitals", "medical", "centre", "center", "clinic", "best", "multispeciality", "speciality", "institute"].includes(word));
-    const candidates = (data.places || []).map((place) => {
+    const places = [];
+    for (const textQuery of queries) {
+      const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": apiKey,
+          "X-Goog-FieldMask": "places.id,places.displayName,places.photos,places.googleMapsUri",
+        },
+        body: JSON.stringify({
+          textQuery,
+          languageCode: "en",
+          regionCode: "IN",
+          pageSize: 5,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) continue;
+      const data = await response.json();
+      places.push(...(data.places || []));
+      const matchingPhotoExists = places.some((place) => {
+        const candidateName = (place.displayName?.text || "").toLowerCase();
+        const matches = targetWords.filter((word) => candidateName.includes(word)).length;
+        return Boolean(place.photos?.[0]?.name) && matches > 0 && matches / targetWords.length >= 0.34;
+      });
+      if (matchingPhotoExists) break;
+    }
+
+    const candidates = places.map((place) => {
       const candidateName = (place.displayName?.text || "").toLowerCase();
       const matches = targetWords.filter((word) => candidateName.includes(word)).length;
       return { place, matches, score: targetWords.length ? matches / targetWords.length : 0 };
     }).filter(({ place, matches, score }) =>
-      place.photos?.[0]?.name &&
-      matches >= Math.min(1, targetWords.length) &&
-      score >= 0.5
+      place.photos?.[0]?.name && matches > 0 && score >= 0.34
     ).sort((a, b) => b.score - a.score || b.matches - a.matches);
     const photo = candidates[0]?.place.photos?.[0];
     if (!photo?.name) return "";
