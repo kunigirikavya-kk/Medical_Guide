@@ -146,6 +146,51 @@ async function findOfficialWebsiteImage(websiteUrl) {
   return "";
 }
 
+async function findGooglePhotoForHospital(hospital, city) {
+  const apiKey = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  if (!apiKey) return "";
+  try {
+    const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": apiKey,
+        "X-Goog-FieldMask": "places.id,places.displayName,places.photos,places.googleMapsUri",
+      },
+      body: JSON.stringify({
+        textQuery: `${hospital.name} ${city} India`,
+        languageCode: "en",
+        regionCode: "IN",
+        pageSize: 5,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return "";
+    const data = await response.json();
+    const targetWords = hospital.name.toLowerCase().split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 2 && !["hospital", "hospitals", "medical", "centre", "center", "clinic", "best", "multispeciality", "speciality", "institute"].includes(word));
+    const candidates = (data.places || []).map((place) => {
+      const candidateName = (place.displayName?.text || "").toLowerCase();
+      const matches = targetWords.filter((word) => candidateName.includes(word)).length;
+      return { place, matches, score: targetWords.length ? matches / targetWords.length : 0 };
+    }).filter(({ place, matches, score }) =>
+      place.photos?.[0]?.name &&
+      matches >= Math.min(1, targetWords.length) &&
+      score >= 0.5
+    ).sort((a, b) => b.score - a.score || b.matches - a.matches);
+    const photo = candidates[0]?.place.photos?.[0];
+    if (!photo?.name) return "";
+    hospital.photoAttributions = (photo.authorAttributions || []).map((item) => ({
+      name: item.displayName || "Photo contributor",
+      uri: item.uri || "",
+    }));
+    return `/api/hospitals/photo?name=${encodeURIComponent(photo.name)}`;
+  } catch (error) {
+    console.warn(`Google photo search failed for "${hospital.name}": ${error.message}`);
+    return "";
+  }
+}
+
 async function searchGoogleHospitals(city, center) {
   const apiKey = process.env.GOOGLE_PLACES_API_KEY?.trim();
   if (!apiKey) return null;
@@ -320,13 +365,22 @@ export async function searchHospitals(req, res) {
 
       // Google may return a real place without a Google-hosted photo. Try public, name-matched
       // Wikipedia/Commons images for those records; never substitute a generic hospital image.
-      await Promise.all(results.filter((hospital) => !hospital.imageUrl).map(async (hospital) => {
-        // Prefer a photo referenced by the hospital's own website, then try public encyclopedic sources.
-        const imageUrl = await findOfficialWebsiteImage(hospital.websiteUri)
-          || await findWikipediaHospitalImage(hospital.name, city)
-          || await findCommonsHospitalImage(hospital.name, city);
-        if (imageUrl) hospital.imageUrl = imageUrl;
-      }));
+      // Retry Google photo search using each exact hospital name before public image sources.
+      // Limit concurrency to avoid flooding Google/public image providers.
+      const missingPhotos = results.filter((hospital) => !hospital.imageUrl);
+      for (let index = 0; index < missingPhotos.length; index += 4) {
+        await Promise.all(missingPhotos.slice(index, index + 4).map(async (hospital) => {
+          const googlePhoto = await findGooglePhotoForHospital(hospital, city);
+          if (googlePhoto) {
+            hospital.imageUrl = googlePhoto;
+            return;
+          }
+          const imageUrl = await findOfficialWebsiteImage(hospital.websiteUri)
+            || await findWikipediaHospitalImage(hospital.name, city)
+            || await findCommonsHospitalImage(hospital.name, city);
+          if (imageUrl) hospital.imageUrl = imageUrl;
+        }));
+      }
 
       return res.status(200).json({
         city, count: results.length, results, source: "Google Places", cached: false, staleCacheFallback: false,
