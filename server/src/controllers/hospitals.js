@@ -282,6 +282,14 @@ export async function searchHospitals(req, res) {
       if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
       let results = await searchGoogleHospitals(city, center) || [];
       if (name) results = results.filter((hospital) => hospital.name.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
+
+      // Google may return a real place without a Google-hosted photo. Try public, name-matched
+      // Wikipedia/Commons images for those records; never substitute a generic hospital image.
+      await Promise.all(results.filter((hospital) => !hospital.imageUrl).slice(0, 12).map(async (hospital) => {
+        const imageUrl = await findWikipediaHospitalImage(hospital.name, city) || await findCommonsHospitalImage(hospital.name, city);
+        if (imageUrl) hospital.imageUrl = imageUrl;
+      }));
+
       return res.status(200).json({
         city, count: results.length, results, source: "Google Places", cached: false, staleCacheFallback: false,
         notice: "Hospital listings and photos are provided by Google Places. Photo contributor attributions are shown where supplied. Confirm details with the hospital before visiting.",
