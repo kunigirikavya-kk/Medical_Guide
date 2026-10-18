@@ -292,7 +292,7 @@ export async function searchHospitals(req, res) {
 
       // Google may return a real place without a Google-hosted photo. Try public, name-matched
       // Wikipedia/Commons images for those records; never substitute a generic hospital image.
-      await Promise.all(results.filter((hospital) => !hospital.imageUrl).slice(0, 12).map(async (hospital) => {
+      await Promise.all(results.filter((hospital) => !hospital.imageUrl).map(async (hospital) => {
         const imageUrl = await findWikipediaHospitalImage(hospital.name, city) || await findCommonsHospitalImage(hospital.name, city);
         if (imageUrl) hospital.imageUrl = imageUrl;
       }));
