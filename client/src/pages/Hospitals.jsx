@@ -103,7 +103,7 @@ export default function Hospitals() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-slate-600"><span className="font-semibold text-slate-900">{resultCount}</span> results near {city}</p>
-            <div className="flex items-center gap-3"><span className="text-xs text-slate-500">Source: {source}{cached ? " · Cached records" : " · Live query"}</span><button type="button" disabled={loading} onClick={() => runSearch(city, nameInput.trim(), true)} className="text-sm font-semibold text-emerald-700 underline disabled:opacity-50">Refresh OSM data</button></div>
+            <div className="flex items-center gap-3"><span className="text-xs text-slate-500">Source: {source}{cached ? " · Cached records" : " · Live query"}</span><button type="button" disabled={loading} onClick={() => runSearch(city, nameInput.trim(), true)} className="text-sm font-semibold text-emerald-700 underline disabled:opacity-50">Refresh hospital data</button></div>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {hospitals.map((hospital) => (
