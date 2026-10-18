@@ -238,6 +238,10 @@ async function searchGoogleHospitals(city, center) {
     }),
     signal: AbortSignal.timeout(15000),
   });
+  if (response.status === 429) {
+    console.warn("Google Places daily search quota is exhausted; falling back to OpenStreetMap for this request.");
+    return null;
+  }
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 250);
     throw new Error(`Google Places returned HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
@@ -388,32 +392,35 @@ export async function searchHospitals(req, res) {
     if (process.env.GOOGLE_PLACES_API_KEY?.trim()) {
       const center = await geocodeCity(city);
       if (!center) return res.status(404).json({ message: "City not found. Try another Indian city." });
-      let results = await searchGoogleHospitals(city, center) || [];
-      if (name) results = results.filter((hospital) => hospital.name.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
+      const googleResults = await searchGoogleHospitals(city, center);
+      // When Google quota is exhausted, continue to the OpenStreetMap path below rather
+      // than returning a 502 and making the entire hospital directory unavailable.
+      if (googleResults !== null) {
+        let results = googleResults;
+        if (name) results = results.filter((hospital) => hospital.name.toLocaleLowerCase().includes(name.toLocaleLowerCase()));
 
-      // Google may return a real place without a Google-hosted photo. Try public, name-matched
-      // Wikipedia/Commons images for those records; never substitute a generic hospital image.
-      // Retry Google photo search using each exact hospital name before public image sources.
-      // Limit concurrency to avoid flooding Google/public image providers.
-      const missingPhotos = results.filter((hospital) => !hospital.imageUrl);
-      for (let index = 0; index < missingPhotos.length; index += 4) {
-        await Promise.all(missingPhotos.slice(index, index + 4).map(async (hospital) => {
-          const googlePhoto = await findGooglePhotoForHospital(hospital, city);
-          if (googlePhoto) {
-            hospital.imageUrl = googlePhoto;
-            return;
-          }
-          const imageUrl = await findOfficialWebsiteImage(hospital.websiteUri)
-            || await findWikipediaHospitalImage(hospital.name, city)
-            || await findCommonsHospitalImage(hospital.name, city);
-          if (imageUrl) hospital.imageUrl = imageUrl;
-        }));
+        // Try photos for Google listings only while Google search is available.
+        // Use public, hospital-specific sources for places without Google-hosted photos.
+        const missingPhotos = results.filter((hospital) => !hospital.imageUrl);
+        for (let index = 0; index < missingPhotos.length; index += 4) {
+          await Promise.all(missingPhotos.slice(index, index + 4).map(async (hospital) => {
+            const googlePhoto = await findGooglePhotoForHospital(hospital, city);
+            if (googlePhoto) {
+              hospital.imageUrl = googlePhoto;
+              return;
+            }
+            const imageUrl = await findOfficialWebsiteImage(hospital.websiteUri)
+              || await findWikipediaHospitalImage(hospital.name, city)
+              || await findCommonsHospitalImage(hospital.name, city);
+            if (imageUrl) hospital.imageUrl = imageUrl;
+          }));
+        }
+
+        return res.status(200).json({
+          city, count: results.length, results, source: "Google Places", cached: false, staleCacheFallback: false,
+          notice: "Hospital listings and photos are provided by Google Places. Photo contributor attributions are shown where supplied. Confirm details with the hospital before visiting.",
+        });
       }
-
-      return res.status(200).json({
-        city, count: results.length, results, source: "Google Places", cached: false, staleCacheFallback: false,
-        notice: "Hospital listings and photos are provided by Google Places. Photo contributor attributions are shown where supplied. Confirm details with the hospital before visiting.",
-      });
     }
     const freshSince = new Date(Date.now() - CACHE_TTL_MS);
     const forceRefresh = req.query.refresh === "1";
