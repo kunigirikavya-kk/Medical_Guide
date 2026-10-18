@@ -119,6 +119,33 @@ function safeImageUrl(value, commonsValue) {
   return "";
 }
 
+async function findOfficialWebsiteImage(websiteUrl) {
+  if (typeof websiteUrl !== "string" || !websiteUrl.trim()) return "";
+  try {
+    const site = new URL(websiteUrl);
+    if (site.protocol !== "https:" && site.protocol !== "http:") return "";
+    const response = await fetch(site, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; MediGuide/1.0)", "Accept": "text/html" },
+      signal: AbortSignal.timeout(7000),
+      redirect: "follow",
+    });
+    if (!response.ok) return "";
+    const html = (await response.text()).slice(0, 1_500_000);
+    const metaTags = html.match(/<meta\b[^>]*>/gi) || [];
+    for (const tag of metaTags) {
+      const property = tag.match(/(?:property|name)\s*=\s*["'](?:og:image|twitter:image)["']/i);
+      if (!property) continue;
+      const match = tag.match(/content\s*=\s*["']([^"']+)["']/i);
+      if (!match) continue;
+      const candidate = new URL(match[1].replace(/&amp;/g, "&"), response.url);
+      if (candidate.protocol === "https:" && !/favicon|logo-only|\/logo[./_-]/i.test(candidate.pathname)) return candidate.toString();
+    }
+  } catch (error) {
+    console.warn("Official hospital website image lookup failed:", error.message);
+  }
+  return "";
+}
+
 async function searchGoogleHospitals(city, center) {
   const apiKey = process.env.GOOGLE_PLACES_API_KEY?.trim();
   if (!apiKey) return null;
@@ -127,7 +154,7 @@ async function searchGoogleHospitals(city, center) {
     headers: {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": apiKey,
-      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.photos,places.googleMapsUri",
+      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,places.photos,places.googleMapsUri,places.websiteUri",
     },
     body: JSON.stringify({
       textQuery: `hospitals in ${city}, India`,
@@ -151,6 +178,7 @@ async function searchGoogleHospitals(city, center) {
       city, cityKey: normalizeCity(city), state: "",
       location: { type: "Point", coordinates: [place.location.longitude, place.location.latitude] },
       imageUrl: photo?.name ? `/api/hospitals/photo?name=${encodeURIComponent(photo.name)}` : "",
+      websiteUri: place.websiteUri || "",
       photoAttributions: (photo?.authorAttributions || []).map((item) => ({ name: item.displayName || "Photo contributor", uri: item.uri || "" })),
       source: "Google Places",
       sourceUrl: place.googleMapsUri || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.displayName.text + " " + city)}`,
@@ -293,7 +321,10 @@ export async function searchHospitals(req, res) {
       // Google may return a real place without a Google-hosted photo. Try public, name-matched
       // Wikipedia/Commons images for those records; never substitute a generic hospital image.
       await Promise.all(results.filter((hospital) => !hospital.imageUrl).map(async (hospital) => {
-        const imageUrl = await findWikipediaHospitalImage(hospital.name, city) || await findCommonsHospitalImage(hospital.name, city);
+        // Prefer a photo referenced by the hospital's own website, then try public encyclopedic sources.
+        const imageUrl = await findOfficialWebsiteImage(hospital.websiteUri)
+          || await findWikipediaHospitalImage(hospital.name, city)
+          || await findCommonsHospitalImage(hospital.name, city);
         if (imageUrl) hospital.imageUrl = imageUrl;
       }));
 
