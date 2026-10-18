@@ -138,6 +138,9 @@ async function findOfficialWebsiteImage(websiteUrl) {
       const match = tag.match(/content\s*=\s*["']([^"']+)["']/i);
       if (!match) continue;
       const candidate = new URL(match[1].replace(/&amp;/g, "&"), response.url);
+      // Some hospital sites accidentally repeat this asset directory in their social-image metadata.
+      // Normalize the duplicated path so the resulting image URL points to the real file.
+      candidate.pathname = candidate.pathname.replace(/(\/assets\/images\/main)(?:\/assets\/images\/main)+/gi, "$1");
       if (candidate.protocol === "https:" && !/favicon|logo-only|\/logo[./_-]/i.test(candidate.pathname)) return candidate.toString();
     }
   } catch (error) {
