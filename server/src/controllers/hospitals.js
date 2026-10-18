@@ -170,11 +170,18 @@ export async function getGoogleHospitalPhoto(req, res) {
     url.searchParams.set("maxWidthPx", "900");
     url.searchParams.set("key", apiKey);
     const response = await fetch(url, { signal: AbortSignal.timeout(12000), redirect: "follow" });
-    if (!response.ok) return res.status(502).json({ message: "Google photo service is temporarily unavailable." });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 180).replace(/\\s+/g, " ");
+      console.error("Google Places photo endpoint returned", response.status, detail);
+      return res.status(502).json({ message: `Google photo request failed (HTTP ${response.status}). Check Places API, billing, and key restrictions.` });
+    }
     const contentType = response.headers.get("content-type") || "";
-    if (!contentType.startsWith("image/")) return res.status(502).json({ message: "Google did not return an image." });
+    if (!contentType.startsWith("image/")) {
+      console.error("Google Places photo endpoint returned non-image content:", contentType || "unknown content type");
+      return res.status(502).json({ message: "Google photo endpoint did not return an image. Check the Places API configuration." });
+    }
     res.set("Content-Type", contentType);
-    res.set("Cache-Control", "no-store");
+    res.set("Cache-Control", "public, max-age=3600");
     return res.status(200).send(Buffer.from(await response.arrayBuffer()));
   } catch (error) {
     console.error("Google hospital photo request failed:", error.message);
