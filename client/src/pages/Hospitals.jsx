@@ -108,7 +108,7 @@ export default function Hospitals() {
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {hospitals.map((hospital) => (
               <article key={hospital.osmId || hospital.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                <HospitalImage hospital={hospital} />
+                <HospitalImage key={`${hospital.osmId || hospital.id}-${hospital.imageUrl || "no-photo"}`} hospital={hospital} />
                 <div className="space-y-3 p-5">
                   <div><h2 className="text-lg font-bold leading-snug text-slate-900">{hospital.name}</h2><p className="mt-1 text-xs font-medium text-emerald-700">{hospital.state || hospital.city || city}</p></div>
                   <p className="text-sm leading-6 text-slate-600">{hospital.address || "Address not available in map data"}</p>
