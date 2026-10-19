@@ -1,67 +1,48 @@
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Navigate
-} from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
+import { AuthProvider } from "./context/AuthContext.jsx";
+import ProtectedRoute from "./components/auth/ProtectedRoute.jsx";
+import PublicOnlyRoute from "./components/auth/PublicOnlyRoute.jsx";
 import Layout from "./components/layout/Layout.jsx";
 import Home from "./pages/Home.jsx";
 import Profile from "./pages/Profile.jsx";
 import Prescriptions from "./pages/Prescriptions.jsx";
 import Appointments from "./pages/Appointments.jsx";
+import Hospitals from "./pages/Hospitals.jsx";
 import ChatUI from "./pages/ChatUI.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
-/**
- * Application router.
- *
- * Every route is nested under <Layout />, which owns the persistent sidebar and
- * renders the matched page through its <Outlet />. That means the navigation is
- * always on screen, on every page.
- *
- * Want a full-bleed page with no sidebar (e.g. a public marketing landing
- * page)? Add it as a sibling of the <Layout /> route:
- *
- *   <Route path="/welcome" element={<Home />} />
- */
+
+function protectedPage(element) {
+  return <ProtectedRoute>{element}</ProtectedRoute>;
+}
+
+function publicAuthPage(element) {
+  return <PublicOnlyRoute>{element}</PublicOnlyRoute>;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        {/* Shared layout: sidebar and page content */}
-        <Route element={<Layout />}>
-          {/* Home page */}
+      <AuthProvider>
+        <Routes>
+          {/* Public landing and authentication pages use a clean, standalone layout. */}
           <Route index element={<Home />} />
+          <Route path="login" element={publicAuthPage(<Login />)} />
+          <Route path="register" element={publicAuthPage(<Register />)} />
 
-          {/* Patient profile page */}
-          <Route path="profile" element={<Profile />} />
+          {/* The application shell is reserved for authenticated workspace pages. */}
+          <Route element={<Layout />}>
+            <Route path="profile" element={protectedPage(<Profile />)} />
+            <Route path="prescriptions" element={protectedPage(<Prescriptions />)} />
+            <Route path="hospitals" element={protectedPage(<Hospitals />)} />
+            <Route path="appointments" element={protectedPage(<Appointments />)} />
+            <Route path="chat" element={protectedPage(<ChatUI />)} />
+          </Route>
 
-          {/* Healthcare pages */}
-          <Route
-            path="prescriptions"
-            element={<Prescriptions />}
-          />
-
-          <Route
-            path="appointments"
-            element={<Appointments />}
-          />
-
-          <Route path="chat" element={<ChatUI />} />
-
-          {/* Authentication pages */}
-          <Route path="login" element={<Login />} />
-
-          <Route path="register" element={<Register />} />
-
-          {/* Redirect unknown URLs to Home */}
-          <Route
-            path="*"
-            element={<Navigate to="/" replace />}
-          />
-        </Route>
-      </Routes>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   );
 }
