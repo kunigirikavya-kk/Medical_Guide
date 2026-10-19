@@ -36,11 +36,25 @@ export default function Register() {
   return (
     <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
       <div className="grid lg:grid-cols-[0.8fr_1.2fr]">
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-brand-500 p-10 text-white lg:flex">
-          <div aria-hidden="true" className="absolute -bottom-16 -left-12 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
-          <Link to="/" className="relative inline-flex w-fit items-center gap-3 rounded-xl"><LogoMark className="h-11 w-11" /><span className="text-xl font-extrabold tracking-tight">MediGuide</span></Link>
-          <div className="relative py-12"><span className="text-xs font-bold uppercase tracking-[0.2em] text-brand-100">Get started</span><h1 className="mt-4 text-4xl font-extrabold leading-tight">Make room for a more organized care journey.</h1><p className="mt-5 leading-relaxed text-brand-50/90">Create an account to explore appointments, medicine information and healthcare guidance in one place.</p></div>
-          <div className="relative flex items-start gap-3 rounded-2xl border border-white/20 bg-white/10 p-4"><ShieldCheckIcon className="mt-0.5 h-5 w-5 shrink-0" /><p className="text-xs leading-relaxed text-brand-50">Your password is hashed before storage. This demo should only be used with synthetic information.</p></div>
+        <aside className="relative hidden min-h-[700px] flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 scale-105 bg-cover bg-center"
+            style={{ backgroundImage: "url('https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1400&q=85')" }}
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-slate-950/65 via-blue-950/65 to-blue-950/95" />
+          <div aria-hidden="true" className="absolute -right-20 top-1/3 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl" />
+          <Link to="/" className="relative z-10 inline-flex w-fit items-center gap-3 rounded-xl"><LogoMark className="h-11 w-11" /><span className="text-xl font-extrabold tracking-tight">MediGuide</span></Link>
+          <div className="relative z-10 max-w-md py-12">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-cyan-100 backdrop-blur-sm"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300" /> Your care, more connected</span>
+            <h1 className="mt-6 text-4xl font-extrabold leading-tight tracking-tight xl:text-5xl">A healthier tomorrow starts with one small step today.</h1>
+            <p className="mt-5 max-w-sm text-base leading-7 text-blue-50/90">Keep your care journey clearer. Find hospitals, organize appointments, and bring trusted health guidance closer—all in one place.</p>
+            <div className="mt-8 border-l-2 border-cyan-300/80 pl-4">
+              <p className="text-sm italic leading-relaxed text-white/90">“Small steps toward better care can make a meaningful difference.”</p>
+              <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-cyan-100/80">The MediGuide approach</p>
+            </div>
+          </div>
+          <div className="relative z-10 flex items-start gap-3 rounded-2xl border border-white/20 bg-slate-950/35 p-4 backdrop-blur-md"><ShieldCheckIcon className="mt-0.5 h-5 w-5 shrink-0 text-cyan-100" /><p className="text-xs leading-relaxed text-blue-50">Your password is hashed before storage. This educational demo should only be used with synthetic information.</p></div>
         </aside>
         <section className="p-6 sm:p-10 lg:p-12">
           <Link to="/" className="inline-flex items-center gap-2 text-sm font-bold text-brand-700 lg:hidden"><LogoMark className="h-8 w-8" /> MediGuide</Link>
