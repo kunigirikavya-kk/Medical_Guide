@@ -1,38 +1,27 @@
-/**
- * Profile page - PLACEHOLDER.
- *
- * Teammate handoff: this file is yours. Replace the div below with your feature.
- * It already renders inside <Layout />, so the sidebar, header and footer are
- * handled for you - just build the page content.
- *
- * Route: /profile  (registered in src/App.jsx)
- */
 import React, { useState } from "react";
 import "./Profile.css";
 
-// Temporary mock data for the MediGuide demo.
-// Replace this with API data after your backend is ready.
 const mockPatient = {
   fullName: "Venkata Vikrant",
   role: "Patient",
   dob: "1988-05-14",
-  phone: "+91 9112314567",
+  phone: "+91 91123 14567",
   email: "vikrant@example.com",
-  address: "123 Maple Street, cape town, TX 78701, South Africa",
+  address: "Hyderabad, Telangana, India",
   bloodType: "O+",
   allergies: ["Penicillin", "Peanuts"],
   medications: [
-    "Lisinopril 10mg - Once daily",
-    "Levothyroxine 75mcg - Once daily",
-    "Vitamin D3 2000 IU - Once daily"
+    "Lisinopril · 10 mg · Once daily",
+    "Levothyroxine · 75 mcg · Once daily",
+    "Vitamin D3 · 2,000 IU · Once daily"
   ],
   emergencyName: "Michael Jenkins",
   relationship: "Spouse",
-  emergencyPhone: "+91 9879096543",
-  emergencyAddress: "123 Maple Street, Hyderabad, TX 78701, India"
+  emergencyPhone: "+91 98790 96543",
+  emergencyAddress: "Hyderabad, Telangana, India"
 };
 
-function getInitials(fullName) {
+function getInitials(fullName = "") {
   return fullName
     .trim()
     .split(/\s+/)
@@ -40,6 +29,10 @@ function getInitials(fullName) {
     .slice(0, 2)
     .map((name) => name[0].toUpperCase())
     .join("");
+}
+
+function displayValue(value) {
+  return value || "Not added yet";
 }
 
 export default function Profile() {
@@ -50,12 +43,7 @@ export default function Profile() {
 
   function handleChange(event) {
     const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value
-    }));
-
+    setFormData((previous) => ({ ...previous, [name]: value }));
     setSaved(false);
   }
 
@@ -72,23 +60,18 @@ export default function Profile() {
   }
 
   function formatDate(value) {
-    if (!value) return "Not provided";
-
-    return new Date(value + "T00:00:00").toLocaleDateString(
-      "en-US",
-      {
-        year: "numeric",
-        month: "long",
-        day: "numeric"
-      }
-    );
+    if (!value) return "Not added yet";
+    return new Date(value + "T00:00:00").toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
   }
 
   function renderField(label, name, value, type = "text") {
     return (
       <div className="profile-field" key={name}>
         <label htmlFor={name}>{label}</label>
-
         {editing ? (
           <input
             id={name}
@@ -99,30 +82,53 @@ export default function Profile() {
             required={name === "fullName"}
           />
         ) : (
-          <span>
-            {name === "dob"
-              ? formatDate(value)
-              : value || "Not provided"}
-          </span>
+          <span>{name === "dob" ? formatDate(value) : displayValue(value)}</span>
         )}
       </div>
     );
   }
 
   return (
-    <div className="profile-page">
-      <header className="profile-header">
-        <div className="profile-identity">
-          <div className="profile-avatar">
-            {getInitials(patient.fullName)}
-          </div>
+    <main className="profile-page">
+      <div className="profile-page-intro">
+        <div>
+          <p className="profile-eyebrow">YOUR MEDIGUIDE ACCOUNT</p>
+          <h1>My profile</h1>
+          <p className="profile-subtitle">
+            Keep your personal details and care information organised in one place.
+          </p>
+        </div>
+        <div className="profile-privacy-note">
+          <span className="privacy-icon" aria-hidden="true">⌑</span>
+          <span><strong>Your information matters</strong><small>Review your details and keep them up to date.</small></span>
+        </div>
+      </div>
 
-          <div>
-            <h1>{patient.fullName}</h1>
-            <p>{patient.role}</p>
+      {saved && (
+        <div className="profile-success" role="status">
+          <span aria-hidden="true">✓</span>
+          <div><strong>Changes saved</strong><p>Your profile has been updated for this session.</p></div>
+          <button type="button" aria-label="Dismiss confirmation" onClick={() => setSaved(false)}>×</button>
+        </div>
+      )}
+
+      <section className="profile-hero" aria-label="Patient profile summary">
+        <div className="profile-hero-pattern" aria-hidden="true" />
+        <div className="profile-hero-content">
+          <div className="profile-avatar" aria-label={patient.fullName + " initials"}>
+            {getInitials(patient.fullName) || "MG"}
+            <span className="avatar-status" title="Patient profile" />
+          </div>
+          <div className="profile-hero-copy">
+            <span className="profile-member-label"><span className="member-dot" /> PATIENT PROFILE</span>
+            <h2>{patient.fullName || "Your name"}</h2>
+            <p>Your care journey, thoughtfully organised.</p>
+            <div className="profile-hero-meta">
+              <span><span aria-hidden="true">✉</span> {patient.email || "Email not added"}</span>
+              <span><span aria-hidden="true">⌖</span> {patient.address || "Location not added"}</span>
+            </div>
           </div>
         </div>
-
         {!editing && (
           <button
             type="button"
@@ -133,153 +139,96 @@ export default function Profile() {
               setSaved(false);
             }}
           >
-            ✎ Edit Profile
+            <span aria-hidden="true">✎</span> Edit profile
           </button>
         )}
-      </header>
+        {editing && <span className="editing-indicator">Editing your details</span>}
+      </section>
 
-      {saved && (
-        <div className="profile-success">
-          Profile updated successfully.
+      <div className="profile-section-heading">
+        <div>
+          <h2>Your information</h2>
+          <p>Details are grouped to make them easy to review.</p>
         </div>
-      )}
+        <span className="profile-demo-label">DEMO PROFILE</span>
+      </div>
 
       <form onSubmit={handleSave}>
         <div className="profile-cards">
           <section className="profile-card">
-            <h2>
-              <span className="section-icon">♟</span>
-              Personal Details
-            </h2>
-
-            {renderField(
-              "Full Name",
-              "fullName",
-              patient.fullName
-            )}
-
-            {renderField(
-              "Date of Birth",
-              "dob",
-              patient.dob,
-              "date"
-            )}
-
-            {renderField(
-              "Phone",
-              "phone",
-              patient.phone,
-              "tel"
-            )}
-
-            {renderField(
-              "Email",
-              "email",
-              patient.email,
-              "email"
-            )}
-
-            {renderField(
-              "Address",
-              "address",
-              patient.address
-            )}
+            <div className="profile-card-heading">
+              <span className="section-icon personal-icon" aria-hidden="true">♙</span>
+              <div><h3>Personal details</h3><p>Basic information about you</p></div>
+            </div>
+            <div className="profile-fields-grid">
+              {renderField("Full name", "fullName", patient.fullName)}
+              {renderField("Date of birth", "dob", patient.dob, "date")}
+              {renderField("Phone number", "phone", patient.phone, "tel")}
+              {renderField("Email address", "email", patient.email, "email")}
+              <div className="profile-field profile-field-wide">
+                {renderField("Location", "address", patient.address)}
+              </div>
+            </div>
           </section>
 
           <section className="profile-card">
-            <h2>
-              <span className="section-icon">✚</span>
-              Medical Information
-            </h2>
-
-            <div className="profile-field">
-              <label>Blood Type</label>
-              <span>{patient.bloodType}</span>
+            <div className="profile-card-heading">
+              <span className="section-icon medical-icon" aria-hidden="true">✚</span>
+              <div><h3>Health overview</h3><p>Helpful details for your care team</p></div>
             </div>
-
-            <div className="profile-field">
-              <label>Allergies</label>
-
+            <div className="blood-type-panel">
+              <div className="blood-type-symbol" aria-hidden="true">+</div>
+              <div><span>Blood group</span><strong>{patient.bloodType || "Not provided"}</strong></div>
+              <span className="health-panel-caption">Medical detail</span>
+            </div>
+            <div className="profile-field health-field">
+              <label>Known allergies</label>
               <div className="allergy-list">
-                {patient.allergies.map((allergy) => (
-                  <span className="allergy-tag" key={allergy}>
-                    {allergy} ⚠
-                  </span>
-                ))}
+                {patient.allergies.length ? patient.allergies.map((allergy) => (
+                  <span className="allergy-tag" key={allergy}><span aria-hidden="true">!</span>{allergy}</span>
+                )) : <span className="muted-value">None added</span>}
               </div>
             </div>
-
             <div className="profile-field medication-field">
-              <label>Current Medications</label>
-
+              <label>Current medications</label>
               <ul className="medication-list">
-                {patient.medications.map((medicine) => (
-                  <li key={medicine}>{medicine}</li>
-                ))}
+                {patient.medications.map((medicine) => <li key={medicine}>{medicine}</li>)}
               </ul>
             </div>
-
-            <p className="medical-note">
-              Educational demo only. Medication information
-              is synthetic and is not medical advice.
-            </p>
+            <p className="medical-note"><span aria-hidden="true">ⓘ</span> Demo information only. Confirm medical details with a qualified healthcare professional.</p>
           </section>
         </div>
 
         <section className="profile-card emergency-card">
-          <h2>
-            <span className="section-icon">☎</span>
-            Emergency Contact
-          </h2>
-
+          <div className="profile-card-heading">
+            <span className="section-icon emergency-icon" aria-hidden="true">♡</span>
+            <div><h3>Emergency contact</h3><p>Someone to reach if you need support</p></div>
+            <span className="optional-label">OPTIONAL</span>
+          </div>
           <div className="emergency-grid">
-            {renderField(
-              "Full Name",
-              "emergencyName",
-              patient.emergencyName
-            )}
-
-            {renderField(
-              "Relationship",
-              "relationship",
-              patient.relationship
-            )}
-
-            {renderField(
-              "Phone",
-              "emergencyPhone",
-              patient.emergencyPhone,
-              "tel"
-            )}
-
-            {renderField(
-              "Address",
-              "emergencyAddress",
-              patient.emergencyAddress
-            )}
+            {renderField("Contact name", "emergencyName", patient.emergencyName)}
+            {renderField("Relationship", "relationship", patient.relationship)}
+            {renderField("Phone number", "emergencyPhone", patient.emergencyPhone, "tel")}
+            {renderField("Location", "emergencyAddress", patient.emergencyAddress)}
           </div>
         </section>
 
         {editing && (
           <div className="profile-actions">
-            <button
-              type="button"
-              className="cancel-btn"
-              onClick={handleCancel}
-            >
-              Cancel
-            </button>
-
-            <button type="submit" className="save-btn">
-              Save Changes
-            </button>
+            <p>Review your changes before saving.</p>
+            <div className="profile-action-buttons">
+              <button type="button" className="cancel-btn" onClick={handleCancel}>Cancel</button>
+              <button type="submit" className="save-btn"><span aria-hidden="true">✓</span> Save changes</button>
+            </div>
           </div>
         )}
       </form>
 
-      <p className="profile-disclaimer">
-        MediGuide is an educational demo. Synthetic data only.
-      </p>
-    </div>
+      <footer className="profile-footer">
+        <span className="footer-shield" aria-hidden="true">✓</span>
+        <p><strong>Your care, your information.</strong> Only add health details you are comfortable sharing.</p>
+        <span className="footer-brand">MediGuide <span aria-hidden="true">✚</span></span>
+      </footer>
+    </main>
   );
 }
