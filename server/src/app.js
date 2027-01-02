@@ -27,7 +27,7 @@ app.use("/api", chatRoutes);
 app.use("/api/appointments", appointmentRoutes);
 
 // Health-check route
-app.get("/health", (_req, res) => {
+app.get(["/health", "/api/health"], (_req, res) => {
   res.status(200).json({
     status: "ok",
     service: "MediGuide API",

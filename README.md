@@ -1,136 +1,84 @@
 # MediGuide
 
-MediGuide is a healthcare assistance platform that brings patient profiles, prescriptions,
-appointments and clinical chat into a single, easy-to-navigate workspace.
+MediGuide is an India-focused educational healthcare assistance platform. Its planned workflows connect healthcare discovery, doctor appointments, medicine information, prescription text extraction, and an AI assistant.
 
-> ### ⚠️ Educational Demo Disclaimer
->
-> MediGuide is an **educational demonstration project** and is **NOT a real clinical system**.
-> It provides no medical advice, diagnosis or treatment, and must **never** be used to make
-> clinical decisions. All patient records, prescriptions, appointments and chat messages are
-> **entirely synthetic and fictitious** — no real protected health information (PHI) is
-> collected, stored or transmitted. In a medical emergency, contact local emergency services.
+> **Educational demo only.** MediGuide is not a clinical system and must not be used for diagnosis, treatment, or prescribing. Use synthetic data only. Doctor listings and availability are not verified unless a trusted source is explicitly integrated. In an emergency, contact local emergency services in India (112).
 
----
+## Stack
 
-## Tech Stack
+- **Frontend:** React 19, Vite, React Router, Tailwind CSS
+- **Backend:** Node.js, Express 5, Mongoose
+- **Database:** MongoDB
+- **AI:** Groq Chat Completions API (server-side only)
+- **Document processing:** `pdf-parse` for the bundled medical reference PDF
 
-| Layer      | Technology                                    |
-| ---------- | --------------------------------------------- |
-| Framework  | React 19                                      |
-| Build tool | Vite 7                                        |
-| Styling    | Tailwind CSS 3                                |
-| Routing    | React Router DOM 7                            |
+## Repository layout
 
----
+- `client/` — React application
+- `server/` — Express API, Mongoose models, chatbot service, and medical reference PDF
+- `.env.example` — local environment-variable template; contains no secrets
 
-## Getting Started
+## Prerequisites
 
-The frontend lives in the **`client/`** directory (the repo root is kept free for a future
-`server/` backend).
+- Node.js **22.3 or newer** is recommended for the current `pdf-parse` dependency.
+- npm
+- MongoDB local instance or a MongoDB Atlas connection string
+- A Groq API key to use the chatbot
 
-```bash
-cd client
-npm install
-npm run dev
-```
+## Local development
 
-Then open the printed URL (default: http://localhost:5173).
+1. Copy `.env.example` to `.env` in the repository root.
+2. Set `MONGODB_URI` and `GROQ_API` in `.env`. Never commit this file.
+3. Install and start the backend in one terminal:
 
-### Other scripts
+   ```bash
+   cd server
+   npm ci
+   npm run dev
+   ```
 
-```bash
-npm run build     # production build to client/dist
-npm run preview   # serve the production build locally
-```
+4. Install and start the frontend in another terminal:
 
----
+   ```bash
+   cd client
+   npm ci
+   npm run dev
+   ```
 
-## Project Structure
+5. Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
 
-```
-client/
-├── index.html
-├── package.json
-├── vite.config.js          # dev server: host 0.0.0.0, allowedHosts, /api proxy (commented)
-├── tailwind.config.js      # brand palette + fonts + shadows
-├── postcss.config.js
-└── src/
-    ├── main.jsx            # React entry point
-    ├── App.jsx             # Router: all routes nested under <Layout />
-    ├── index.css           # Tailwind layers + reusable .btn / .card / .badge classes
-    ├── components/
-    │   ├── icons.jsx       # shared inline SVG icon set (no icon library needed)
-    │   └── layout/
-    │       ├── Layout.jsx       # app shell: sidebar + <Outlet /> + footer
-    │       ├── Sidebar.jsx      # persistent navigation (fixed on desktop, drawer on mobile)
-    │       └── MobileHeader.jsx # sticky top bar with hamburger (< lg breakpoint)
-    └── pages/
-        ├── Home.jsx             # hero + disclaimer + feature cards
-        ├── Profile.jsx          # placeholder  → /profile
-        ├── Prescriptions.jsx    # placeholder  → /prescriptions
-        ├── Appointments.jsx     # placeholder  → /appointments
-        ├── ChatUI.jsx           # placeholder  → /chat
-        ├── Login.jsx            # placeholder  → /login
-        └── Register.jsx         # placeholder  → /register
-```
+The Vite development server proxies `/api` requests to `http://localhost:5000`. The API health endpoints are `/health` and `/api/health`.
 
----
+## Existing API routes
 
-## Routing
+- `GET /health` and `GET /api/health` — service/database status
+- `GET /api/appointments` — list appointments (currently needs authenticated ownership enforcement)
+- `POST /api/appointments` — create an appointment
+- `PATCH /api/appointments/:id/cancel` — cancel an appointment (currently needs authenticated ownership enforcement)
+- `POST /api/chat` — general health-information chat
 
-| Path            | Component         | Status        |
-| --------------- | ----------------- | ------------- |
-| `/`             | `Home.jsx`        | ✅ Built      |
-| `/profile`      | `Profile.jsx`     | 🚧 Placeholder |
-| `/prescriptions`| `Prescriptions.jsx` | 🚧 Placeholder |
-| `/appointments` | `Appointments.jsx`| 🚧 Placeholder |
-| `/chat`         | `ChatUI.jsx`      | 🚧 Placeholder |
-| `/login`        | `Login.jsx`       | 🚧 Placeholder |
-| `/register`     | `Register.jsx`    | 🚧 Placeholder |
-| `*`             | redirects to `/`  | —             |
+These routes are a work in progress. Do not use them with real patient information until authentication, authorization, validation, and privacy safeguards are complete.
 
-Every route is nested inside `<Layout />`, so the sidebar is **always visible**. If you need a
-full-bleed page with no sidebar, register it as a *sibling* of the Layout route in `App.jsx`.
+## Development roadmap
 
----
+Follow the project plan in phases:
 
-## Contributing — building your feature
+1. Stabilize repository, local setup, database connection, and existing APIs.
+2. Implement registration, login, logout, protected routes, and persistent profiles.
+3. Add an India-focused hospital/doctor directory with source-attributed demo data and filters.
+4. Connect appointment booking and scheduling to MongoDB, with ownership checks and double-booking protection.
+5. Research an appropriately licensed medicine data source and build medicine search/details.
+6. Add validated prescription upload and OCR/text extraction with user confirmation.
+7. Connect prescription extraction to medicine lookup and the chatbot.
+8. Test the complete end-to-end workflow.
 
-The placeholder pages are yours to replace. Each already renders inside `<Layout />`, so the
-sidebar, mobile header and footer are handled for you — just build the page content.
+Do not claim nationwide provider coverage or real-time medicine availability without a source that supports those claims. Do not let the AI independently diagnose or prescribe.
 
-**To add a new page:**
+## Security notes
 
-1. Create `client/src/pages/YourPage.jsx`.
-2. Register the route in `client/src/App.jsx` inside the `<Layout />` route.
-3. Add a nav entry to the `NAV_ITEMS` array at the top of `client/src/components/layout/Sidebar.jsx`.
-4. If you need an icon, add it to `client/src/components/icons.jsx` rather than inlining SVG.
-
-**Styling conventions:**
-
-- Use the `brand` colour palette (`bg-brand-600`, `text-brand-700`, …) defined in
-  `tailwind.config.js` so the whole app stays visually consistent.
-- Reuse the component classes in `src/index.css`: `.btn-primary`, `.btn-secondary`,
-  `.btn-on-dark`, `.btn-outline-light`, `.card`, `.badge`.
-- Keep the soothing blue / white / grey medical theme.
-
-**Safety rule:** never hard-code or commit real patient data. All demo data must be synthetic.
-
----
-
-## Notes for maintainers
-
-- **`npm audit` reports 7 vulnerabilities** — all are transitive **dev-only** dependencies of
-  Tailwind CSS v3 (`braces`, `chokidar`, `micromatch`, `fast-glob`,
-  `postcss-selector-parser`). They are build-time only and are **not shipped** in the production
-  bundle. The only automated fix npm offers is upgrading to Tailwind v4, which is a breaking
-  change and was deliberately not taken. Re-evaluate on the next dependency refresh.
-- When a backend is added, uncomment the `server.proxy` block in `vite.config.js` and call it
-  with **relative URLs** (`/api/...`) — browser code must never target `localhost` directly.
-
----
-
-## License
-
-See [LICENSE](./LICENSE).
+- Keep `.env` out of version control.
+- Never put database credentials or AI API keys in frontend code.
+- Use synthetic data only.
+- Add authentication and authorization before exposing patient-specific data.
+- Validate and size-limit uploads before processing.
+- Attribute data sources and respect their licenses and terms.
